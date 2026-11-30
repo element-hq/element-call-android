@@ -178,7 +178,11 @@ class ElementCallForegroundService : Service() {
                 ) {
                     return@collect
                 }
-                NotificationManagerCompat.from(context).notify(config.notificationId, buildNotification(content, config))
+                val isPosted = postUnlessRefused {
+                    NotificationManagerCompat.from(context).notify(config.notificationId, buildNotification(content, config))
+                }
+                // Refused once means the service no longer owns the id: every later update would be refused too.
+                if (!isPosted) this@launch.cancel()
             }
         }
     }
@@ -273,6 +277,21 @@ internal fun ElementCallSnapshot?.notificationContent() = NotificationContent(
     isCalling = this?.connection is ElementCallConnection.Calling,
     connectedAtElapsedMs = this?.connectedAtElapsedMs,
 )
+
+/**
+ * Posts a notification update, logging rather than crashing if the system refuses it: a CallStyle
+ * notification is refused whenever no foreground service owns its id. Returns whether it was posted.
+ */
+internal fun postUnlessRefused(post: () -> Unit): Boolean = try {
+    post()
+    true
+} catch (exception: IllegalArgumentException) {
+    Timber.e(exception, "ElementCall: call notification update refused, no longer updating it")
+    false
+} catch (exception: SecurityException) {
+    Timber.e(exception, "ElementCall: call notification update refused, no longer updating it")
+    false
+}
 
 /** What the notification shows, each time it changes after the one already posted. */
 internal fun Flow<ElementCallSnapshot?>.notificationContentChanges(): Flow<NotificationContent> =

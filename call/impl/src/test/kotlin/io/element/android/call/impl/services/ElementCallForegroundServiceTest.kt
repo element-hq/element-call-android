@@ -64,6 +64,21 @@ class ElementCallForegroundServiceTest {
         }
     }
 
+    /** element-x-android#8185: the system refuses a CallStyle post when no foreground service owns its id. */
+    @Test
+    fun `a refused notification update does not crash and says so`() {
+        val isPosted = postUnlessRefused {
+            throw IllegalArgumentException("CallStyle notifications must be for a foreground service")
+        }
+
+        assertThat(isPosted).isFalse()
+    }
+
+    @Test
+    fun `an accepted notification update says so`() {
+        assertThat(postUnlessRefused {}).isTrue()
+    }
+
     private fun aCall(
         roomName: String? = A_ROOM_NAME,
         isMicrophoneMuted: Boolean = false,
