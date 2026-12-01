@@ -118,7 +118,8 @@ internal fun CallTileStatsOverlay(
         StatLine("${sample.width}x${sample.height} @ ${sample.framesPerInterval}fps")
         StatLine("ask ${requestedWidth}x$requestedHeight")
         if (receiveStats != null) {
-            StatLine("$bitrateKbps kbps · ${receiveStats.packetsLost} lost")
+            val codec = receiveStats.codec?.substringAfter('/')?.let { "$it " }.orEmpty()
+            StatLine("$codec$bitrateKbps kbps · ${receiveStats.packetsLost} lost")
             StatLine("jit ${(receiveStats.jitter * 1000).toInt()}ms · drop ${receiveStats.framesDropped}")
         }
         // The microphone's own counters, because "concealed" is the one number that separates audio

@@ -24,6 +24,7 @@ class ReceiveStatsMapperTest {
         assertThat(mapped.concealedSamples).isEqualTo(24_000L)
         assertThat(mapped.silentConcealedSamples).isEqualTo(20_000L)
         assertThat(mapped.concealmentEvents).isEqualTo(3L)
+        assertThat(mapped.codec).isEqualTo("video/VP9")
     }
 
     @Test
@@ -64,5 +65,6 @@ class ReceiveStatsMapperTest {
         concealedSamples = concealedSamples,
         silentConcealedSamples = 20_000uL,
         concealmentEvents = 3uL,
+        codec = "video/VP9",
     )
 }

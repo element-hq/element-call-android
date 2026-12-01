@@ -572,7 +572,6 @@ internal class RustMatrixRtcMediaSession(
                     } else {
                         FfiVideoDetail.Auto
                     },
-                    lowBandwidth = false,
                 )
             )
         }

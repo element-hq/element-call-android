@@ -131,6 +131,7 @@ internal fun FfiReceiveStats.map() = MatrixRtcReceiveStats(
     concealedSamples = concealedSamples.toLong(),
     silentConcealedSamples = silentConcealedSamples.toLong(),
     concealmentEvents = concealmentEvents.toLong(),
+    codec = codec,
 )
 
 internal fun FfiStreamKind.map(): MatrixRtcStreamKind = when (this) {

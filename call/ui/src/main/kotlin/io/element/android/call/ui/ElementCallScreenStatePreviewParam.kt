@@ -519,6 +519,7 @@ fun aReceiveStats(
     concealedSamples = concealedSamples,
     silentConcealedSamples = concealedSamples,
     concealmentEvents = if (concealedSamples > 0) 1 else 0,
+    codec = "audio/opus",
 )
 
 // Real member ids are 32 hex characters and the card shows a truncated prefix, so the fixtures use

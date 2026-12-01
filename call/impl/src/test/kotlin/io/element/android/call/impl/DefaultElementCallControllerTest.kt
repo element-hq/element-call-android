@@ -99,6 +99,7 @@ private val A_RECEIVE_STATS = MatrixRtcReceiveStats(
     concealedSamples = 24_000,
     silentConcealedSamples = 24_000,
     concealmentEvents = 1,
+    codec = "audio/opus",
 )
 
 /**
