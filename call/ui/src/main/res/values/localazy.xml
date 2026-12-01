@@ -3,6 +3,7 @@
   <string name="element_call_a11y_audio_output">"Audio output"</string>
   <string name="element_call_a11y_back_camera">"Back camera"</string>
   <string name="element_call_a11y_calling">"Calling %1$s"</string>
+  <string name="element_call_a11y_camera_not_allowed">"Camera not allowed"</string>
   <string name="element_call_a11y_camera_off">"Camera off"</string>
   <string name="element_call_a11y_camera_on">"Camera on"</string>
   <string name="element_call_a11y_corner_bottom_left">"Bottom left"</string>
@@ -15,6 +16,7 @@
   <string name="element_call_a11y_hand_raised_position">"Hand raised, number %1$d in the queue"</string>
   <string name="element_call_a11y_hand_raised_state">"Raised"</string>
   <string name="element_call_a11y_hang_up">"Hang up"</string>
+  <string name="element_call_a11y_lobby_camera">"Your camera"</string>
   <string name="element_call_a11y_lower_hand">"Lower hand"</string>
   <string name="element_call_a11y_media_connecting">"Connecting"</string>
   <string name="element_call_a11y_media_key_invalid">"Unable to decrypt"</string>
@@ -94,6 +96,18 @@
   <string name="element_call_interruptions">"Service interruptions"</string>
   <string name="element_call_interruptions_resolved">"Connection restored"</string>
   <string name="element_call_joining">"Joining…"</string>
+  <string name="element_call_lobby_call_ended">"The call has ended"</string>
+  <string name="element_call_lobby_call_in_progress">"Group call in progress…"</string>
+  <string name="element_call_lobby_join">"Join call"</string>
+  <string name="element_call_lobby_join_anyway">"Join anyway"</string>
+  <string name="element_call_lobby_loading">"Loading call"</string>
+  <plurals name="element_call_lobby_member_count">
+    <item quantity="one">"%1$d person in the call"</item>
+    <item quantity="other">"%1$d people in the call"</item>
+  </plurals>
+  <string name="element_call_lobby_microphone_allow">"Allow"</string>
+  <string name="element_call_lobby_microphone_description">"Allow access to the microphone to join."</string>
+  <string name="element_call_lobby_start">"Start group call"</string>
   <string name="element_call_lower_hand">"Lower hand"</string>
   <string name="element_call_more_title">"More options"</string>
   <string name="element_call_ok">"OK"</string>
