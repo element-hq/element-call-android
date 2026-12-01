@@ -15,7 +15,7 @@
 - Screenshot tests record the content of a rendered composable and verify subsequent runs to check if it renders
   differently.
 - This library uses [Paparazzi](https://github.com/cashapp/paparazzi) to render, record and verify composables, the
-  way Element X Android does. Every `internal` composable annotated `@PreviewsDayNight` in `call/ui` is a
+  way Element X Android does. Every `internal` composable annotated `@PreviewsDayNight` (or `@PreviewsDayNightLargeHeight`, 1000dp high) in `call/ui` is a
   screenshot test, thanks to [ComposablePreviewScanner](https://github.com/sergio-sastre/ComposablePreviewScanner):
   one day and one night PNG per preview, one per value of its `PreviewParameterProvider`.
 - The tests live in `tests/uitests`, a module of its own so that Paparazzi and layoutlib stay off the published

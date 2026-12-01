@@ -16,7 +16,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.call.api.rtc.MatrixRtcMembershipFormat
 import io.element.android.call.api.rtc.MatrixRtcVideoCodec
 import io.element.android.call.ui.preview.ElementCallPreview
-import io.element.android.call.ui.preview.PreviewsDayNight
+import io.element.android.call.ui.preview.PreviewsDayNightLargeHeight
 import io.element.android.call.ui.theme.ElementCallTheme
 import kotlinx.collections.immutable.toImmutableList
 
@@ -103,7 +103,7 @@ private fun MatrixRtcVideoCodec.label(): String = when (this) {
 }
 
 // The sheet itself needs a real window, so its content is previewed instead.
-@PreviewsDayNight
+@PreviewsDayNightLargeHeight
 @Composable
 internal fun ElementCallDeveloperOptionsContentPreview(
     @PreviewParameter(DeveloperOptionsElementCallScreenStatePreviewParam::class) state: ElementCallScreenState,
