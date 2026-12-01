@@ -42,4 +42,8 @@ class SampleLabPreferencesStore(context: Context) : ElementCallPreferencesStore 
         get() = prefs.getString("video_codec", null)?.let { name -> MatrixRtcVideoCodec.entries.firstOrNull { it.name == name } }
             ?: ElementCallPreferences.DEFAULT.videoCodec
         set(value) = prefs.edit { putString("video_codec", value.name) }
+
+    override var allowsLivekitGetToken: Boolean
+        get() = prefs.getBoolean("allows_livekit_get_token", ElementCallPreferences.DEFAULT.allowsLivekitGetToken)
+        set(value) = prefs.edit { putBoolean("allows_livekit_get_token", value) }
 }

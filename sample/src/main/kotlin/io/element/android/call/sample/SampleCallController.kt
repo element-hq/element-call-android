@@ -147,6 +147,7 @@ class SampleCallController(private val context: Context, private val scope: Coro
     override fun setPlaysReactionSounds(plays: Boolean) = target.setPlaysReactionSounds(plays)
     override fun setMembershipFormat(format: MatrixRtcMembershipFormat) = target.setMembershipFormat(format)
     override fun setVideoCodec(codec: MatrixRtcVideoCodec) = target.setVideoCodec(codec)
+    override fun setAllowsLivekitGetToken(allows: Boolean) = target.setAllowsLivekitGetToken(allows)
     override val videoCodecs: List<MatrixRtcVideoCodec> get() = target.videoCodecs
     override fun setSoundEffectsVolume(volume: Float) = target.setSoundEffectsVolume(volume)
     override fun playSoundEffectsVolumeSample() = target.playSoundEffectsVolumeSample()

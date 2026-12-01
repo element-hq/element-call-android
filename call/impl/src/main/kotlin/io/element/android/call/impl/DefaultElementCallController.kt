@@ -881,6 +881,8 @@ internal class DefaultElementCallController(
 
     override fun setVideoCodec(codec: MatrixRtcVideoCodec) = storedPreferences.setVideoCodec(codec)
 
+    override fun setAllowsLivekitGetToken(allows: Boolean) = storedPreferences.setAllowsLivekitGetToken(allows)
+
     override val videoCodecs: List<MatrixRtcVideoCodec>
         get() = listOf(MatrixRtcVideoCodec.AUTO) + rtcClient.supportedVideoCodecs()
 
@@ -994,6 +996,7 @@ internal class DefaultElementCallController(
         // Reloaded rather than read on the side, so a format the host wrote since is also what the sheets show.
         val joinPreferences = storedPreferences.reload()
         val storedVideoCodec = joinPreferences.videoCodec
+        val allowsLivekitGetToken = joinPreferences.allowsLivekitGetToken
         // The lobby's room, opened in the format it shows, is the one joined (045 C13, C23).
         val lobbyRoom = rtcRoom
         val membershipFormat = _state.value?.joiningFormat?.takeIf { lobbyRoom != null } ?: joinPreferences.membershipFormat
@@ -1046,7 +1049,7 @@ internal class DefaultElementCallController(
 
         coroutineScope {
             val joinObservers = startJoinObservers(joined, attempt)
-            connectMediaAndObserve(joined, storedVideoCodec, attempt)?.let { (failure, report) ->
+            connectMediaAndObserve(joined, storedVideoCodec, allowsLivekitGetToken, attempt)?.let { (failure, report) ->
                 joinObservers.cancel()
                 fail(attempt, report, failure)
             }
@@ -1079,13 +1082,19 @@ internal class DefaultElementCallController(
     private suspend fun CoroutineScope.connectMediaAndObserve(
         joined: MatrixRtcCall,
         storedVideoCodec: MatrixRtcVideoCodec,
+        allowsLivekitGetToken: Boolean,
         attempt: ElementCallAnalyticsReporter,
     ): Pair<ElementCallFailure.Other, FailureReport>? {
         // Asked here rather than at the start of the join: the room is open, so the core is loaded. A stored codec the
         // device cannot encode, from a restored backup or another device, publishes as Auto and stays stored (043 C2).
         val videoCodec = storedVideoCodec.takeIf { it in videoCodecs } ?: MatrixRtcVideoCodec.AUTO
         val camera = checkNotNull(camera) { "no camera for this attempt" }
-        val connected = joined.connectMedia(camera = camera, isSfuFallbackEnabled = options.isSfuFallbackEnabled, videoCodec = videoCodec).getOrElse {
+        val connected = joined.connectMedia(
+            camera = camera,
+            isSfuFallbackEnabled = options.isSfuFallbackEnabled,
+            videoCodec = videoCodec,
+            allowsLivekitGetToken = allowsLivekitGetToken,
+        ).getOrElse {
             return ElementCallFailure.Other("Media failed: ${it.message}", isJoinFailure = true) to FailureReport.MEDIA_NOT_ATTACHED
         }
         // Under the camera's lock: from here the media session drives the camera, and a lobby start in flight finishes first.

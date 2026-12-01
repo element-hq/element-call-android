@@ -147,6 +147,9 @@ interface ElementCallController {
     /** The codec the next join publishes video with (043 R16a). One of [videoCodecs]. */
     fun setVideoCodec(codec: MatrixRtcVideoCodec)
 
+    /** Whether the next join may take its LiveKit token from the homeserver's `get_token` (spec 049). */
+    fun setAllowsLivekitGetToken(allows: Boolean)
+
     /**
      * What the Developer options sheet offers: [MatrixRtcVideoCodec.AUTO], then each codec this device can encode, in the core's
      * order (043 R15). Loads the native core on first read, so read it off the main thread or once a call has joined.

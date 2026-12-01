@@ -66,11 +66,14 @@ interface MatrixRtcCall : AutoCloseable {
      * on and off, but does not own it, and leaves it to its owner to stop (feature-hq 045 R49).
      * @param isSfuFallbackEnabled see [io.element.android.call.api.ElementCallOptions.isSfuFallbackEnabled].
      * @param videoCodec what the camera and every screen share of this session publish with (feature-hq 043 C2).
+     * @param allowsLivekitGetToken take the LiveKit token from our homeserver's `get_token` when our transport offers it,
+     * `/sfu/get` otherwise (spec 049, temporary in the core).
      */
     suspend fun connectMedia(
         camera: MatrixRtcLocalCamera,
         isSfuFallbackEnabled: Boolean = false,
         videoCodec: MatrixRtcVideoCodec = MatrixRtcVideoCodec.AUTO,
+        allowsLivekitGetToken: Boolean = false,
     ): Result<MatrixRtcMediaSession>
 
     /**

@@ -43,6 +43,10 @@ internal class DefaultElementCallPreferencesStore(context: Context) : ElementCal
         get() = prefs.getEnum(KEY_VIDEO_CODEC, ElementCallPreferences.DEFAULT.videoCodec)
         set(value) = prefs.edit { putString(KEY_VIDEO_CODEC, value.name) }
 
+    override var allowsLivekitGetToken: Boolean
+        get() = prefs.getBoolean(KEY_ALLOWS_LIVEKIT_GET_TOKEN, ElementCallPreferences.DEFAULT.allowsLivekitGetToken)
+        set(value) = prefs.edit { putBoolean(KEY_ALLOWS_LIVEKIT_GET_TOKEN, value) }
+
     /** By name; a name this version does not know reads as [default]. */
     private inline fun <reified T : Enum<T>> SharedPreferences.getEnum(key: String, default: T): T =
         getString(key, null)?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default
@@ -55,5 +59,6 @@ internal class DefaultElementCallPreferencesStore(context: Context) : ElementCal
         private const val KEY_SOUND_EFFECTS_VOLUME = "sound_effects_volume"
         private const val KEY_MEMBERSHIP_FORMAT = "membership_format"
         private const val KEY_VIDEO_CODEC = "video_codec"
+        private const val KEY_ALLOWS_LIVEKIT_GET_TOKEN = "allows_livekit_get_token"
     }
 }

@@ -55,6 +55,9 @@ sealed interface ElementCallScreenEvent {
     /** From the next join (043 R16a). */
     data class SetVideoCodec(val codec: MatrixRtcVideoCodec) : ElementCallScreenEvent
 
+    /** From the next join (spec 049). */
+    data class SetAllowsLivekitGetToken(val allows: Boolean) : ElementCallScreenEvent
+
     /** A failed MSC join's way back: save Room state, then close the call (043 R18a). It does not rejoin. */
     data object UseRoomStateAndClose : ElementCallScreenEvent
 
