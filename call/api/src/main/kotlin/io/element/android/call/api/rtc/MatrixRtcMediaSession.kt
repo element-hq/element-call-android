@@ -305,6 +305,8 @@ data class MatrixRtcReceiveStats(
     /** Concealed samples the transport filled with silence rather than synthesised audio. */
     val silentConcealedSamples: Long,
     val concealmentEvents: Long,
+    /** The MIME type being decoded, such as `video/VP9`; null until the transport has negotiated one. */
+    val codec: String?,
 ) {
     /**
      * Share of played-out audio that was invented rather than received, 0f..1f.

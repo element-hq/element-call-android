@@ -19,7 +19,7 @@ activity = "1.13.0"
 compose_bom = "2026.08.00"
 
 # The matrix-rust-rtc core, from Maven Central. -PmatrixRtcLocalVersion overrides it (settings.gradle.kts).
-matrix_rtc = "0.5.0"
+matrix_rtc = "0.6.1"
 
 # Coroutines
 coroutines = "1.11.0"

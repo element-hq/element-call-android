@@ -45,10 +45,12 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.round
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -60,6 +62,7 @@ import io.element.android.call.api.ElementCallWindowRect
 import io.element.android.call.api.rtc.MatrixRtcCallIntent
 import io.element.android.call.api.rtc.MatrixRtcDetailWindow
 import io.element.android.call.api.rtc.MatrixRtcScreenCaptureToken
+import io.element.android.call.api.rtc.MatrixRtcVideoConstraints
 import io.element.android.call.ui.util.KeepScreenOn
 import timber.log.Timber
 
@@ -101,6 +104,8 @@ internal fun ElementCallWindow(
     }
     // One call site for the way in and the window, so the renderer that drew the way in carries on in the
     // window: a new one would be black until its first frame, which is what the system would shrink.
+    var pictureInPictureSize by remember { mutableStateOf(IntSize.Zero) }
+    if (isInPictureInPicture) PictureInPictureVideoConstraints(controller, current, spotlightMemory, pictureInPictureSize)
     if (isInPictureInPicture || entry != null) {
         // Unseen until it shows something, so the call stays on screen rather than a black renderer.
         var isShown by remember { mutableStateOf(false) }
@@ -110,7 +115,8 @@ internal fun ElementCallWindow(
             rect = entry.takeUnless { isInPictureInPicture },
             modifier = Modifier
                 .graphicsLayer { alpha = if (isShown || isInPictureInPicture) 1f else 0f }
-                .background(Color.Black),
+                .background(Color.Black)
+                .onSizeChanged { pictureInPictureSize = it },
         ) {
             ElementCallPictureInPictureContent(
                 call = current,
@@ -122,6 +128,24 @@ internal fun ElementCallWindow(
                 },
             )
         }
+    }
+}
+
+/** With the stage gone, the window constrains the one stream it draws: the core pauses a remote video nobody has asked for. */
+@Composable
+private fun PictureInPictureVideoConstraints(
+    controller: ElementCallController,
+    current: ElementCallSnapshot,
+    spotlightMemory: CallSpotlightMemory,
+    size: IntSize,
+) {
+    val shown = current.pictureInPictureCandidate(spotlightMemory.spotlightId)?.takeIf { it.hasVideo && !it.isLocal }
+    val last = remember { mutableStateOf<PictureInPictureCandidate?>(null) }
+    LaunchedEffect(shown?.id, size) {
+        last.value?.takeIf { it.id != shown?.id }?.let { controller.setVideoConstraints(it.id.memberId, it.kind, MatrixRtcVideoConstraints.Paused) }
+        last.value = shown
+        if (shown == null || size.width <= 0 || size.height <= 0) return@LaunchedEffect
+        controller.setVideoConstraints(shown.id.memberId, shown.kind, MatrixRtcVideoConstraints.live(widthPx = size.width, heightPx = size.height))
     }
 }
 
