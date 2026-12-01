@@ -20,6 +20,9 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
@@ -151,17 +154,29 @@ class ElementCallForegroundService : Service() {
                     } else {
                         config.muteIcon ?: R.drawable.ic_element_call_notification_mic_on
                     },
-                    getString(
-                        if (isMuted) {
-                            R.string.element_call_notification_unmute_microphone_android
-                        } else {
-                            R.string.element_call_notification_mute_microphone_android
-                        }
+                    filledActionTitle(
+                        getString(
+                            if (isMuted) {
+                                R.string.element_call_notification_unmute_microphone_android
+                            } else {
+                                R.string.element_call_notification_mute_microphone_android
+                            }
+                        )
                     ),
                     muteIntent,
                 ).build()
             )
             .build()
+    }
+
+    // A full-length colour span becomes the call-style pill's fill, with contrasting text; without it One UI draws white on white.
+    private fun filledActionTitle(title: String): CharSequence = SpannableString(title).apply {
+        setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(this@ElementCallForegroundService, R.color.element_call_notification_action)),
+            0,
+            length,
+            Spanned.SPAN_INCLUSIVE_INCLUSIVE,
+        )
     }
 
     /**
