@@ -179,6 +179,10 @@ class FakeElementCallController(
         preferences.value = preferences.value.copy(videoCodec = codec)
     }
 
+    override fun setAllowsLivekitGetToken(allows: Boolean) {
+        preferences.value = preferences.value.copy(allowsLivekitGetToken = allows)
+    }
+
     override fun setSoundEffectsVolume(volume: Float) {
         preferences.value = preferences.value.copy(soundEffectsVolume = volume)
     }

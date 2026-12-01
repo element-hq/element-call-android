@@ -36,6 +36,7 @@ internal class StoredElementCallPreferences(private val store: ElementCallPrefer
         soundEffectsVolume = store.soundEffectsVolume.coerceIn(0f, 1f),
         membershipFormat = store.membershipFormat,
         videoCodec = store.videoCodec,
+        allowsLivekitGetToken = store.allowsLivekitGetToken,
     )
 
     fun setShowsReactions(shows: Boolean) {
@@ -70,5 +71,11 @@ internal class StoredElementCallPreferences(private val store: ElementCallPrefer
         Timber.i("ElementCall: video codec $codec from the next join")
         store.videoCodec = codec
         _value.update { it.copy(videoCodec = codec) }
+    }
+
+    fun setAllowsLivekitGetToken(allows: Boolean) {
+        Timber.i("ElementCall: LiveKit get_token ${if (allows) "allowed" else "not allowed"} from the next join")
+        store.allowsLivekitGetToken = allows
+        _value.update { it.copy(allowsLivekitGetToken = allows) }
     }
 }

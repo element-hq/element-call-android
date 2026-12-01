@@ -13,6 +13,7 @@ import io.element.android.call.api.ElementCallData
 import io.element.android.call.api.ElementCallFailure
 import io.element.android.call.api.ElementCallOptions
 import io.element.android.call.api.ElementCallPreferences
+import io.element.android.call.api.ElementCallPreferencesStore
 import io.element.android.call.api.ElementCallRoomContext
 import io.element.android.call.api.analytics.NoOpElementCallAnalytics
 import io.element.android.call.api.rtc.MatrixRtcCallEvent
@@ -137,6 +138,39 @@ class CallSettingsTest {
         controller.startCall(ElementCallData(roomId = A_ROOM_ID, intent = MatrixRtcCallIntent.AUDIO, isStartingCall = true, isDm = false, skipsLobby = true))
         joinFully(controller)
         assertThat(rtcClient.lastCall?.lastVideoCodec).isEqualTo(MatrixRtcVideoCodec.VP9)
+    }
+
+    @Test
+    fun `LiveKit get_token is off by default, and the stored choice is read at the join`() = runTest {
+        val rtcClient = FakeMatrixRtcClient()
+        val store = FakeElementCallPreferencesStore()
+        val controller = createController(rtcClient = rtcClient, preferencesStore = store)
+        joinFully(controller)
+        assertThat(rtcClient.lastCall?.lastAllowsLivekitGetToken).isFalse()
+
+        controller.setAllowsLivekitGetToken(true)
+        assertThat(store.allowsLivekitGetToken).isTrue()
+        assertThat(rtcClient.lastCall?.connectMediaCount).isEqualTo(1)
+
+        controller.hangUp()
+        runCurrent()
+        controller.startCall(ElementCallData(roomId = A_ROOM_ID, intent = MatrixRtcCallIntent.AUDIO, isStartingCall = true, isDm = false, skipsLobby = true))
+        joinFully(controller)
+        assertThat(rtcClient.lastCall?.lastAllowsLivekitGetToken).isTrue()
+    }
+
+    @Test
+    fun `a store that does not keep LiveKit get_token reads it as off`() {
+        val store = object : ElementCallPreferencesStore {
+            override var showsReactions = true
+            override var playsReactionSounds = true
+            override var soundEffectsVolume = 0.5f
+            override var membershipFormat = MatrixRtcMembershipFormat.ROOM_STATE
+            override var videoCodec = MatrixRtcVideoCodec.AUTO
+        }
+        store.allowsLivekitGetToken = true
+
+        assertThat(StoredElementCallPreferences(store).value.value.allowsLivekitGetToken).isFalse()
     }
 
     @Test

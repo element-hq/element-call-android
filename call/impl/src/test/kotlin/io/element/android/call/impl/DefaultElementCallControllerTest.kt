@@ -2232,6 +2232,7 @@ class DefaultElementCallControllerTest {
             soundEffectsVolume = 0.2f,
             membershipFormat = MatrixRtcMembershipFormat.MSC,
             videoCodec = MatrixRtcVideoCodec.VP9,
+            allowsLivekitGetToken = true,
         )
         val (controller, _, platform) = aCallWithReactions(preferencesStore = store)
         assertThat(controller.preferences.value).isEqualTo(
@@ -2241,6 +2242,7 @@ class DefaultElementCallControllerTest {
                 soundEffectsVolume = 0.2f,
                 membershipFormat = MatrixRtcMembershipFormat.MSC,
                 videoCodec = MatrixRtcVideoCodec.VP9,
+                allowsLivekitGetToken = true,
             )
         )
         assertThat(platform.soundEffectRenderers.single().volume).isEqualTo(0.2f)
@@ -2250,12 +2252,14 @@ class DefaultElementCallControllerTest {
         controller.setSoundEffectsVolume(1.5f)
         controller.setMembershipFormat(MatrixRtcMembershipFormat.ROOM_STATE)
         controller.setVideoCodec(MatrixRtcVideoCodec.H264)
+        controller.setAllowsLivekitGetToken(false)
 
         assertThat(store.showsReactions).isFalse()
         assertThat(store.playsReactionSounds).isTrue()
         assertThat(store.soundEffectsVolume).isEqualTo(1f)
         assertThat(store.membershipFormat).isEqualTo(MatrixRtcMembershipFormat.ROOM_STATE)
         assertThat(store.videoCodec).isEqualTo(MatrixRtcVideoCodec.H264)
+        assertThat(store.allowsLivekitGetToken).isFalse()
         assertThat(controller.preferences.value).isEqualTo(
             ElementCallPreferences(
                 showsReactions = false,
@@ -2263,6 +2267,7 @@ class DefaultElementCallControllerTest {
                 soundEffectsVolume = 1f,
                 membershipFormat = MatrixRtcMembershipFormat.ROOM_STATE,
                 videoCodec = MatrixRtcVideoCodec.H264,
+                allowsLivekitGetToken = false,
             )
         )
         // Applied to the running call's sounds at once, those playing included (037 R22).

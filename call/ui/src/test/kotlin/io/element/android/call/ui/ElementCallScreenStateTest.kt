@@ -852,7 +852,9 @@ class ElementCallScreenStateTest {
             open.eventSink(ElementCallScreenEvent.ToggleTileStats)
             open.eventSink(ElementCallScreenEvent.SetMembershipFormat(MatrixRtcMembershipFormat.MSC))
             open.eventSink(ElementCallScreenEvent.SetVideoCodec(MatrixRtcVideoCodec.H264))
-            val changed = consumeItemsUntilPredicate { it.videoCodec == MatrixRtcVideoCodec.H264 }.last()
+            open.eventSink(ElementCallScreenEvent.SetAllowsLivekitGetToken(true))
+            val changed = consumeItemsUntilPredicate { it.allowsLivekitGetToken }.last()
+            assertThat(changed.videoCodec).isEqualTo(MatrixRtcVideoCodec.H264)
             assertThat(changed.membershipFormat).isEqualTo(MatrixRtcMembershipFormat.MSC)
             assertThat(controller.toggleTileStatsCount).isEqualTo(1)
 

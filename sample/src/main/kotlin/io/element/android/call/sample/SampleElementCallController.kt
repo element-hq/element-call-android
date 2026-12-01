@@ -170,6 +170,10 @@ class SampleElementCallController(
         preferences.value = preferences.value.copy(videoCodec = codec)
     }
 
+    override fun setAllowsLivekitGetToken(allows: Boolean) {
+        preferences.value = preferences.value.copy(allowsLivekitGetToken = allows)
+    }
+
     // A fixture has no core to ask: a plausible device's list.
     override val videoCodecs = listOf(MatrixRtcVideoCodec.AUTO, MatrixRtcVideoCodec.VP8, MatrixRtcVideoCodec.H264, MatrixRtcVideoCodec.VP9)
 

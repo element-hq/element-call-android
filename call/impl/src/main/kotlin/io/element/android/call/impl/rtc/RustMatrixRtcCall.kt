@@ -122,11 +122,12 @@ internal class RustMatrixRtcCall(
         camera: MatrixRtcLocalCamera,
         isSfuFallbackEnabled: Boolean,
         videoCodec: MatrixRtcVideoCodec,
+        allowsLivekitGetToken: Boolean,
     ): Result<MatrixRtcMediaSession> = runCatchingExceptions {
         mediaSession?.let { return@runCatchingExceptions it }
         // The core takes the focus from the join and the account and tokens from the backend.
-        val ffiMediaSession =
-            withContext(ffiDispatcher) { connectMediaSession(rtcCall, MediaSessionConfig(stability = null, sfuFallback = isSfuFallbackEnabled)) }
+        val config = MediaSessionConfig(stability = null, sfuFallback = isSfuFallbackEnabled, allowLivekitGetToken = allowsLivekitGetToken)
+        val ffiMediaSession = withContext(ffiDispatcher) { connectMediaSession(rtcCall, config) }
         RustMatrixRtcMediaSession(
             // The id the core minted at join time, which is also what the media roster reports us under.
             localMemberId = memberId,

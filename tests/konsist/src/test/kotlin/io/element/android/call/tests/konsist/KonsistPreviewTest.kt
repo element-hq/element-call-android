@@ -10,13 +10,19 @@ package io.element.android.call.tests.konsist
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import com.google.common.truth.Truth.assertThat
 import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.declaration.KoFunctionDeclaration
 import com.lemonappdev.konsist.api.ext.list.withAllAnnotationsOf
+import com.lemonappdev.konsist.api.ext.list.withAnnotationOf
 import com.lemonappdev.konsist.api.ext.list.withName
 import com.lemonappdev.konsist.api.ext.list.withoutName
 import com.lemonappdev.konsist.api.verify.assertEmpty
 import com.lemonappdev.konsist.api.verify.assertTrue
 import io.element.android.call.ui.preview.PreviewsDayNight
+import io.element.android.call.ui.preview.PreviewsDayNightLargeHeight
 import org.junit.Test
+
+/** Either day-and-night annotation: the rules below hold for both. */
+private fun List<KoFunctionDeclaration>.withDayNightPreviews() = withAnnotationOf(PreviewsDayNight::class, PreviewsDayNightLargeHeight::class)
 
 class KonsistPreviewTest {
     @Test
@@ -24,7 +30,7 @@ class KonsistPreviewTest {
         Konsist
             .scopeFromProject()
             .functions()
-            .withAllAnnotationsOf(PreviewsDayNight::class)
+            .withDayNightPreviews()
             .assertTrue {
                 it.hasNameEndingWith("Preview") &&
                     it.hasNameEndingWith("LightPreview").not() &&
@@ -38,7 +44,7 @@ class KonsistPreviewTest {
         Konsist
             .scopeFromProject()
             .functions()
-            .withAllAnnotationsOf(PreviewsDayNight::class)
+            .withDayNightPreviews()
             .assertTrue {
                 it.text.contains("ElementCallPreview")
             }
@@ -49,7 +55,7 @@ class KonsistPreviewTest {
         Konsist
             .scopeFromProject()
             .functions()
-            .withAllAnnotationsOf(PreviewsDayNight::class)
+            .withDayNightPreviews()
             .assertTrue {
                 it.hasInternalModifier
             }
@@ -72,7 +78,7 @@ class KonsistPreviewTest {
         Konsist
             .scopeFromProject()
             .functions()
-            .withAllAnnotationsOf(PreviewsDayNight::class)
+            .withDayNightPreviews()
             .withName(previewNameExceptions)
             .let {
                 it.forEach { function ->
@@ -87,7 +93,7 @@ class KonsistPreviewTest {
         Konsist
             .scopeFromProject()
             .functions()
-            .withAllAnnotationsOf(PreviewsDayNight::class)
+            .withDayNightPreviews()
             .withoutName(previewNameExceptions)
             .assertTrue(
                 additionalMessage = "Functions for Preview should be named like this: <ViewUnderPreview>Preview. " +

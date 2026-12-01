@@ -56,6 +56,7 @@ object ElementCallTestTags {
     const val DEVELOPER_OPTIONS = "element_call_developer_options"
     const val DEVELOPER_OPTIONS_SHEET = "element_call_developer_options_sheet"
     const val DEVELOPER_OPTIONS_TILE_STATS = "element_call_developer_options_tile_stats"
+    const val DEVELOPER_OPTIONS_LIVEKIT_GET_TOKEN = "element_call_developer_options_livekit_get_token"
 
     /** One membership format's row (043 R11). */
     fun developerOptionsMembershipFormat(format: MatrixRtcMembershipFormat): String =

@@ -22,6 +22,8 @@ data class ElementCallPreferences(
     val membershipFormat: MatrixRtcMembershipFormat,
     /** The codec the next join publishes video with (043 R15, R16a). */
     val videoCodec: MatrixRtcVideoCodec,
+    /** Whether the next join may take its LiveKit token from the homeserver's `get_token`; temporary in the core (spec 049). */
+    val allowsLivekitGetToken: Boolean,
 ) {
     companion object {
         /**
@@ -34,6 +36,7 @@ data class ElementCallPreferences(
             soundEffectsVolume = 0.5f,
             membershipFormat = MatrixRtcMembershipFormat.ROOM_STATE,
             videoCodec = MatrixRtcVideoCodec.AUTO,
+            allowsLivekitGetToken = false,
         )
     }
 }
@@ -56,4 +59,9 @@ interface ElementCallPreferencesStore {
     var membershipFormat: MatrixRtcMembershipFormat
 
     var videoCodec: MatrixRtcVideoCodec
+
+    /** Defaulted to off and not kept, so a host's store needs nothing for an option the core will drop (spec 049). */
+    var allowsLivekitGetToken: Boolean
+        get() = false
+        set(_) = Unit
 }

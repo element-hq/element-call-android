@@ -132,7 +132,8 @@ until one does.
 ### Previews and screenshots
 
 - Every main state of a public composable has a preview, annotated `@PreviewsDayNight` (this library's, in
-  `io.element.android.call.ui.preview`; day and night) and
+  `io.element.android.call.ui.preview`; day and night), or `@PreviewsDayNightLargeHeight` when it is taller than the
+  screen the screenshot is cut to, and
   wrapped in `ElementCallPreview { }`. Preview functions are `internal` and named `<View>Preview`.
 - States come from a `<State>PreviewParam : PreviewParameterProvider`.
 - Screenshots are recorded by CI (`Record-Screenshots` label), never locally.

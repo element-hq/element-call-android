@@ -250,6 +250,8 @@ class FakeMatrixRtcCall(
         private set
     var lastVideoCodec: MatrixRtcVideoCodec? = null
         private set
+    var lastAllowsLivekitGetToken: Boolean? = null
+        private set
 
     /** The camera the last [connectMedia] was handed. */
     var lastCamera: MatrixRtcLocalCamera? = null
@@ -259,8 +261,10 @@ class FakeMatrixRtcCall(
         camera: MatrixRtcLocalCamera,
         isSfuFallbackEnabled: Boolean,
         videoCodec: MatrixRtcVideoCodec,
+        allowsLivekitGetToken: Boolean,
     ): Result<MatrixRtcMediaSession> {
         lastCamera = camera
+        lastAllowsLivekitGetToken = allowsLivekitGetToken
         lastIsSfuFallbackEnabled = isSfuFallbackEnabled
         lastVideoCodec = videoCodec
         connectMediaCount++

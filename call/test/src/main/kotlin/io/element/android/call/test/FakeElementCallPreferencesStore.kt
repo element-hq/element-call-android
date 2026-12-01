@@ -19,4 +19,5 @@ class FakeElementCallPreferencesStore(
     override var soundEffectsVolume: Float = ElementCallPreferences.DEFAULT.soundEffectsVolume,
     override var membershipFormat: MatrixRtcMembershipFormat = ElementCallPreferences.DEFAULT.membershipFormat,
     override var videoCodec: MatrixRtcVideoCodec = ElementCallPreferences.DEFAULT.videoCodec,
+    override var allowsLivekitGetToken: Boolean = ElementCallPreferences.DEFAULT.allowsLivekitGetToken,
 ) : ElementCallPreferencesStore

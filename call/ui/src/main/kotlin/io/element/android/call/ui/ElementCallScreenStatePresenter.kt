@@ -206,6 +206,7 @@ fun rememberElementCallScreenState(
             is ElementCallScreenEvent.SetPlaysReactionSounds -> controller.setPlaysReactionSounds(event.plays)
             is ElementCallScreenEvent.SetMembershipFormat -> controller.setMembershipFormat(event.format)
             is ElementCallScreenEvent.SetVideoCodec -> controller.setVideoCodec(event.codec)
+            is ElementCallScreenEvent.SetAllowsLivekitGetToken -> controller.setAllowsLivekitGetToken(event.allows)
             // Saved before the close, which is the failure screen's Close (043 R18a).
             ElementCallScreenEvent.UseRoomStateAndClose -> {
                 controller.setMembershipFormat(MatrixRtcMembershipFormat.ROOM_STATE)
@@ -543,6 +544,7 @@ private fun ElementCallSnapshot?.toState(
     membershipFormat = preferences.membershipFormat,
     videoCodec = preferences.videoCodec,
     videoCodecs = videoCodecs,
+    allowsLivekitGetToken = preferences.allowsLivekitGetToken,
     joiningFormat = this?.joiningFormat,
     isDeveloperModeEnabled = isDeveloperModeEnabled,
     eventSink = eventSink,

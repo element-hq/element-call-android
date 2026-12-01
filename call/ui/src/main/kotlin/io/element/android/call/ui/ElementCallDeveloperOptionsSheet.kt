@@ -16,13 +16,14 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import io.element.android.call.api.rtc.MatrixRtcMembershipFormat
 import io.element.android.call.api.rtc.MatrixRtcVideoCodec
 import io.element.android.call.ui.preview.ElementCallPreview
-import io.element.android.call.ui.preview.PreviewsDayNight
+import io.element.android.call.ui.preview.PreviewsDayNightLargeHeight
 import io.element.android.call.ui.theme.ElementCallTheme
 import kotlinx.collections.immutable.toImmutableList
 
 /**
  * The developer's sheet, reached from the settings menu in developer mode only (feature-hq 043 R4): Tile stats, the
- * membership format and the video codec, in that order (C10). The format and the codec apply from the next join (R14, R16a).
+ * membership format and the video codec, in that order (C10), then LiveKit get_token (spec 049). All but Tile stats apply from the
+ * next join (R14, R16a).
  */
 @Composable
 internal fun ElementCallDeveloperOptionsSheet(state: ElementCallScreenState) {
@@ -71,6 +72,15 @@ internal fun ElementCallDeveloperOptionsContent(state: ElementCallScreenState, m
             testTag = ElementCallTestTags::developerOptionsVideoCodec,
             onSelect = { state.eventSink(ElementCallScreenEvent.SetVideoCodec(it)) },
         )
+        ElementCallSettingsSection(title = null) {
+            ElementCallSettingsToggle(
+                title = stringResource(R.string.element_call_developer_options_livekit_get_token_android),
+                description = stringResource(R.string.element_call_developer_options_livekit_get_token_description_android),
+                checked = state.allowsLivekitGetToken,
+                onCheckedChange = { state.eventSink(ElementCallScreenEvent.SetAllowsLivekitGetToken(it)) },
+                testTag = ElementCallTestTags.DEVELOPER_OPTIONS_LIVEKIT_GET_TOKEN,
+            )
+        }
     }
 }
 
@@ -93,7 +103,7 @@ private fun MatrixRtcVideoCodec.label(): String = when (this) {
 }
 
 // The sheet itself needs a real window, so its content is previewed instead.
-@PreviewsDayNight
+@PreviewsDayNightLargeHeight
 @Composable
 internal fun ElementCallDeveloperOptionsContentPreview(
     @PreviewParameter(DeveloperOptionsElementCallScreenStatePreviewParam::class) state: ElementCallScreenState,
@@ -110,6 +120,7 @@ open class DeveloperOptionsElementCallScreenStatePreviewParam : PreviewParameter
                 isTileStatsVisible = true,
                 membershipFormat = MatrixRtcMembershipFormat.MSC,
                 videoCodec = MatrixRtcVideoCodec.H264,
+                allowsLivekitGetToken = true,
             ),
         )
 }

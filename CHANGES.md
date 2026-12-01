@@ -29,6 +29,9 @@ actually read it. The matrix-rust-rtc core's own history is the core's:
   `memberCountUpdates` and `joinCall(intent = …)`, and `MatrixRtcCall.connectMedia(camera = …)`.
 - matrix-rust-rtc 0.6.1 (`io.element.android:matrix-rtc-android`): a host pinning the core aligns it. `MatrixRtcReceiveStats`
   gains `codec`, for a host with its own RTC client.
+- Developer options gain LiveKit get_token (spec 049, temporary in the core). `ElementCallPreferencesStore.allowsLivekitGetToken`
+  defaults to off and unkept: a host with its own store keeps it to make the choice stick. `MatrixRtcCall.connectMedia`
+  gains `allowsLivekitGetToken`, for a host with its own RTC client.
 
 ## 0.1.2 - 2026-11-18
 

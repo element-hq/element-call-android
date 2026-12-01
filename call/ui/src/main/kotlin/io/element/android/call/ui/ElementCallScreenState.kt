@@ -181,6 +181,8 @@ data class ElementCallScreenState(
     val videoCodec: MatrixRtcVideoCodec,
     /** What the codec choice offers, Auto first (043 R15); empty while Developer options is closed. */
     val videoCodecs: ImmutableList<MatrixRtcVideoCodec>,
+    /** Whether the next join may take its LiveKit token from the homeserver's `get_token` (spec 049). */
+    val allowsLivekitGetToken: Boolean,
     /** The format this call joined with, which a failure is judged by (043 R18). */
     val joiningFormat: MatrixRtcMembershipFormat?,
     /** Whether the settings menu offers Developer options (043 R4). */
