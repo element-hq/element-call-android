@@ -1077,11 +1077,8 @@ kind of thing gets diagnosed.
 (`org.matrix.rustcomponents:sdk-android`, the version Element X pins), mirroring the core's own Rust backend over
 matrix-sdk (`matrix-rtc-matrix-sdk`). Everything goes through the SDK except what the bindings lack:
 
-**No dead man's switch until the bindings have delayed events (MSC4140).** `sendDelayedEvent` answers
-`M_UNRECOGNIZED`, as a homeserver without MSC4140 does (matrix.org refuses them too): the core joins anyway, stops
-asking for the session, and shortens the membership's lifetime, so a client that dies lingers for minutes instead of
-leaving at once. Once matrix-rust-sdk#6973 is released and the SDK pin follows Element X, call
-`Room.sendDelayedEvent` / `sendDelayedStateEvent` / `updateDelayedEvent`.
+**Delayed events (MSC4140) and `get_token` (MSC4195) go through the bindings** since `sdk-android` 26.11.29:
+`Room.sendDelayedStateEvent` / `sendStickyDelayedEvent`, `Client.updateDelayedEvent` and `Client.rtcLivekitGetToken`.
 
 **Vouching for a sender is the client's threat model.** The SDK applies the client's
 `DecryptionSettings.senderDeviceTrustRequirement` before anything is delivered, to-device messages included
@@ -1098,9 +1095,6 @@ the sender as confirmed (`senderCrossSigned`, item 30) unless the shield is red.
   spelling, but `m.call.member` and `org.matrix.msc3401.call.member` read the same set.
 - The top-level `redacts` of a pre-v11 redaction: `RoomMessageLikeEvent` carries the content only, so a hand lowered
   in an older room version is not seen.
-- MSC4195 `get_token`: `livekitToken` answers `M_UNRECOGNIZED`, 404, as a homeserver without it does, so a
-  transport naming a bare SFU `url` cannot be joined; one with a `livekit_service_url` still can. Once the bindings
-  expose it and the SDK pin follows Element X, call it with the request's fields and answer its `jwt`.
 - State outside sliding sync's `required_state`: `subscribeToStateEvents` reads the store. The call member type is
   in the default set; `m.rtc.slot` is not, so the sticky modes would read every room as slotless.
 
