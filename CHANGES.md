@@ -12,6 +12,10 @@ actually read it. The matrix-rust-rtc core's own history is the core's:
 
 ## Unreleased
 
+_Nothing yet._
+
+## 0.2.0 - 2026-12-03
+
 - The call lobby (feature-hq 045): a group call opens on a lobby, and nothing reaches the room until the user taps Start
   or Join. `ElementCallData.isAudioCall` is replaced by `intent: MatrixRtcCallIntent?`: the user's choice, or null when
   they join a call in progress without choosing, and the call's own intent then applies. Never pass video as a default.
@@ -32,6 +36,25 @@ actually read it. The matrix-rust-rtc core's own history is the core's:
 - Developer options gain LiveKit get_token (spec 049, temporary in the core). `ElementCallPreferencesStore.allowsLivekitGetToken`
   defaults to off and unkept: a host with its own store keeps it to make the choice stick. `MatrixRtcCall.connectMedia`
   gains `allowsLivekitGetToken`, for a host with its own RTC client.
+
+
+
+### What's Changed
+
+✨ Features
+* Add a call lobby (for groups): preview the camera and see who's in the call before joining by @BillCarsonFr in https://github.com/element-hq/element-call-android/pull/98
+* Add LiveKit get_token to Developer options by @BillCarsonFr in https://github.com/element-hq/element-call-android/pull/101
+
+🐛 Bugfixes
+* Fix avatar vertical alignement by @BillCarsonFr in https://github.com/element-hq/element-call-android/pull/96
+* Stop a refused call notification update from crashing the app by @BillCarsonFr in https://github.com/element-hq/element-call-android/pull/99
+* Give the ongoing call notification's mute button a readable fill by @BillCarsonFr in https://github.com/element-hq/element-call-android/pull/102
+
+Dependency upgrades
+* Update matrix-rust-rtc to 0.6.1 by @BillCarsonFr in https://github.com/element-hq/element-call-android/pull/100
+
+
+**Full Changelog**: https://github.com/element-hq/element-call-android/compare/v0.1.2...v0.2.0
 
 ## 0.1.2 - 2026-11-18
 
