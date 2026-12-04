@@ -14,7 +14,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import org.matrix.rtc.BackendSubscription
 import org.matrix.rtc.FfiBackendException
 import org.matrix.rtc.FfiEventIn
@@ -27,12 +26,10 @@ import org.matrix.rtc.MatrixBackend
 import org.matrix.rtc.RoomSink
 import org.matrix.rtc.ToDeviceSink
 import org.matrix.rustcomponents.sdk.Client
+import org.matrix.rustcomponents.sdk.DelayedEventUpdateAction
 import org.matrix.rustcomponents.sdk.RequestConfigOverride
 import org.matrix.rustcomponents.sdk.Room
 import timber.log.Timber
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * The RTC core's [MatrixBackend] over a Rust SDK [Client], for a host that has an SDK client to hand to
@@ -45,14 +42,11 @@ import java.net.URL
  * @param sessionScope lives as long as the Matrix session; the core's subscriptions run in it until it
  * cancels them.
  * @param dispatchers where SDK calls run; the default is fine for anything but a test.
- * @param open opens the plain HTTP requests the SDK bindings cannot make (see [livekitToken]); a host
- * trusting a private CA passes its own.
  */
 class SdkMatrixBackend(
     private val client: Client,
     private val sessionScope: CoroutineScope,
     private val dispatchers: ElementCallDispatchers = ElementCallDispatchers.Default,
-    private val open: (String) -> HttpURLConnection = { URL(it).openConnection() as HttpURLConnection },
 ) : MatrixBackend {
     private val userId = client.userId()
     private val deviceId = client.deviceId()
@@ -68,12 +62,13 @@ class SdkMatrixBackend(
         send("sendStickyEvent($eventType)") { room(roomId).use { it.sendStickyRaw(eventType, contentJson, durationMs, noRetry) } }
 
     /**
-     * The bindings have no delayed events (matrix-rust-sdk#6973), so this answers as a homeserver without MSC4140:
-     * the core joins without a dead man's switch, never asks again this session, and shortens the membership's
-     * lifetime instead.
+     * MSC4140, the call's dead man's switch. A homeserver without it answers `M_UNRECOGNIZED`, and the core then joins
+     * without one, never asks again this session, and shortens the membership's lifetime instead.
      */
     override suspend fun sendDelayedStateEvent(roomId: String, eventType: String, stateKey: String, contentJson: String, delayMs: ULong): String =
-        throw delayedEventsNotSupported()
+        send("sendDelayedStateEvent($eventType)") {
+            room(roomId).use { it.sendDelayedStateEvent(eventType, stateKey, contentJson, delayMs, noRetry) }
+        }
 
     override suspend fun sendDelayedStickyEvent(
         roomId: String,
@@ -81,12 +76,19 @@ class SdkMatrixBackend(
         contentJson: String,
         stickyDurationMs: ULong,
         delayMs: ULong,
-    ): String = throw delayedEventsNotSupported()
+    ): String = send("sendDelayedStickyEvent($eventType)") {
+        room(roomId).use {
+            // Not the core's argument order: the delay comes before the sticky duration here.
+            it.sendStickyDelayedEvent(eventType, contentJson, delayMs = delayMs, stickyDurationMs = stickyDurationMs, requestConfigOverride = noRetry)
+        }
+    }
 
-    // Never called: no delayed event was ever scheduled.
-    override suspend fun restartDelayedEvent(roomId: String, delayId: String) = throw delayedEventsNotSupported()
+    // A delayed event is the client's, not the room's: the SDK needs only its id.
+    override suspend fun restartDelayedEvent(roomId: String, delayId: String) =
+        send("restartDelayedEvent") { client.updateDelayedEvent(delayId, DelayedEventUpdateAction.RESTART, noRetry) }
 
-    override suspend fun cancelDelayedEvent(roomId: String, delayId: String) = throw delayedEventsNotSupported()
+    override suspend fun cancelDelayedEvent(roomId: String, delayId: String) =
+        send("cancelDelayedEvent") { client.updateDelayedEvent(delayId, DelayedEventUpdateAction.CANCEL, noRetry) }
 
     override suspend fun sendStateEvent(roomId: String, eventType: String, stateKey: String, contentJson: String): String =
         send("sendStateEvent($eventType)") { room(roomId).use { it.sendStateEventRaw(eventType, stateKey, contentJson, noRetry) } }
@@ -155,73 +157,22 @@ class SdkMatrixBackend(
     }
 
     /**
-     * MSC4195's `get_token`, under the unstable path homeservers serve. Needed by every MSC join and by a
-     * room-state transport naming an SFU `url` alone; a transport with a `livekit_service_url` takes its
-     * token from that service and never asks.
-     *
-     * WORKAROUND: the SDK bindings have no call for it yet (matrix-org/matrix-rust-sdk#7428), so this is a
-     * plain request with the session's access token. Replace it with the bindings' call once that lands.
+     * MSC4195's `get_token`, needed by every join in the MSC membership format and by a transport naming an SFU `url`
+     * alone; a transport with a `livekit_service_url` takes its token from that service and never asks. A homeserver
+     * without the endpoint answers `M_UNRECOGNIZED`.
      */
-    override suspend fun livekitToken(request: FfiLiveKitTokenRequest): String = withContext(dispatchers.io) {
-        Timber.i("MatrixRTC backend: livekitToken for ${request.url}")
-        val session = try {
-            client.session()
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (throwable: Throwable) {
-            throw throwable.toFfiBackendException()
-        }
-        val body = JSONObject()
-            .put("url", request.url)
-            .put("room_id", request.roomId)
-            .put("slot_id", request.slotId)
-            .put("member_id", request.memberId)
-            .apply { request.serverName?.let { put("server_name", it) } }
-        val (status, answer) = try {
-            open("${session.homeserverUrl.trimEnd('/')}/_matrix/client/unstable/io.element.msc4195/rtc/livekit/get_token").run {
-                requestMethod = "POST"
-                doOutput = true
-                setRequestProperty("Authorization", "Bearer ${session.accessToken}")
-                setRequestProperty("Content-Type", "application/json")
-                try {
-                    outputStream.use { it.write(body.toString().toByteArray()) }
-                    val code = responseCode
-                    val stream = if (code in 200..299) inputStream else errorStream
-                    code to stream?.use { it.readBytes().decodeToString() }.orEmpty()
-                } finally {
-                    disconnect()
-                }
-            }
-        } catch (exception: IOException) {
-            // No answer at all: the network, retried by the core.
-            Timber.w(exception, "MatrixRTC backend: livekitToken failed")
-            throw FfiBackendException.Failed(errcode = null, status = null, retryAfterMs = null, permanent = false, reason = "get_token: ${exception.message}")
-        }
-        val json = runCatchingExceptions { JSONObject(answer) }.getOrNull()
-        val jwt = json?.optString("jwt").orEmpty()
-        if (status == 200 && jwt.isNotEmpty()) return@withContext jwt
-        val errcode = json?.optString("errcode")?.takeIf { it.isNotEmpty() }
-        Timber.w("MatrixRTC backend: livekitToken answered $status ${errcode.orEmpty()}")
-        // A refusal is final, except a rate limit; a server error is worth another try.
-        throw FfiBackendException.Failed(
-            errcode = errcode,
-            status = status.toUShort(),
-            retryAfterMs = json?.optLong("retry_after_ms")?.takeIf { json.has("retry_after_ms") }?.toULong(),
-            permanent = status in 400..499 && status != 429,
-            reason = json?.optString("error")?.takeIf { it.isNotEmpty() } ?: "get_token answered $status",
+    override suspend fun livekitToken(request: FfiLiveKitTokenRequest): String = send("livekitToken(${request.url})") {
+        client.rtcLivekitGetToken(
+            url = request.url,
+            roomId = request.roomId,
+            slotId = request.slotId,
+            memberId = request.memberId,
+            serverName = request.serverName,
         )
     }
 
     /** The SDK falls back to the well-known when the homeserver lacks the MSC4143 endpoint; neither answering is none. */
     override suspend fun rtcTransports(): String = send("rtcTransports") { client.discoverRtcTransports().orEmpty().toJson() }
-
-    private fun delayedEventsNotSupported() = FfiBackendException.Failed(
-        errcode = "M_UNRECOGNIZED",
-        status = null,
-        retryAfterMs = null,
-        permanent = false,
-        reason = "Delayed events are not exposed by the SDK bindings",
-    )
 
     /** The caller closes it. */
     private fun room(roomId: String): Room {

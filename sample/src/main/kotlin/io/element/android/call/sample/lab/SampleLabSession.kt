@@ -121,7 +121,7 @@ class SampleLabSession private constructor(
         fun isAccount(homeserver: String, user: String) = this.homeserver == homeserver && this.user == user
 
         val session: Session
-            get() = Session(accessToken, refreshToken, userId, deviceId, homeserverUrl, oauthData, SlidingSyncVersion.NATIVE)
+            get() = Session(accessToken, refreshToken, userId, deviceId, homeserverUrl, oauthData, SlidingSyncVersion.UNSTABLE)
 
         fun store(context: Context) {
             val json = JSONObject()
@@ -199,7 +199,7 @@ class SampleLabSession private constructor(
             Saved.load(context)?.let { saved ->
                 if (saved.isAccount(join.homeserver, join.user) && isValid(trust, saved)) {
                     Timber.i("Lab: reusing the kept session ${saved.userId} / ${saved.deviceId}")
-                    return@withContext restore(context, trust, saved, join.roomId, join.format, parentScope)
+                    return@withContext restore(context, saved, join.roomId, join.format, parentScope)
                 }
                 Timber.i("Lab: the kept session ${saved.userId} is for another account or no longer valid; logging it out")
                 logOut(context, trust, saved)
@@ -225,14 +225,15 @@ class SampleLabSession private constructor(
             val (syncService, room) = startSync(client, join.roomId)
             adoptIdentity(client, join.password, join.recoveryKey)
             sayHi(room)
-            make(context, trust, client, room, join.roomId, syncService, parentScope)
+            make(context, client, room, join.roomId, syncService, parentScope)
         }
 
         /** The kept session, for rejoining without a code. */
         suspend fun restoreSaved(context: Context, parentScope: CoroutineScope): SampleLabSession = withContext(Dispatchers.IO) {
             val saved = Saved.load(context) ?: throw Failure("no lab session kept on this phone")
-            val trust = install(context, saved.homeserver)
-            restore(context, trust, saved, saved.roomId, saved.format, parentScope)
+            // Fails fast with a readable error when the lab's laptop is gone.
+            install(context, saved.homeserver)
+            restore(context, saved, saved.roomId, saved.format, parentScope)
         }
 
         /** The kept session logged out without a live client. A token the server no longer knows (a lab reset) is only forgotten. */
@@ -266,7 +267,6 @@ class SampleLabSession private constructor(
 
         private suspend fun restore(
             context: Context,
-            trust: SampleLabTrust,
             saved: Saved,
             roomId: String,
             format: MatrixRtcMembershipFormat,
@@ -276,7 +276,7 @@ class SampleLabSession private constructor(
             client.restoreSession(saved.session)
             if (roomId != saved.roomId || format != saved.format) saved.copy(roomId = roomId, format = format).store(context)
             val (syncService, room) = startSync(client, roomId)
-            return make(context, trust, client, room, roomId, syncService, parentScope)
+            return make(context, client, room, roomId, syncService, parentScope)
         }
 
         /**
@@ -306,7 +306,7 @@ class SampleLabSession private constructor(
             return ClientBuilder()
                 .serverNameOrHomeserverUrl(homeserver)
                 .sessionPaths(File(base, "data").absolutePath, File(base, "cache").absolutePath)
-                .slidingSyncVersionBuilder(SlidingSyncVersionBuilder.NATIVE)
+                .slidingSyncVersionBuilder(SlidingSyncVersionBuilder.UNSTABLE)
                 // A member's key is only accepted from a device its owner's identity signs, so the first device sets the identity up.
                 .autoEnableCrossSigning(true)
                 // Not `addRootCertificates`: on Android the SDK verifies with the platform verifier, which refuses extra
@@ -389,7 +389,6 @@ class SampleLabSession private constructor(
 
         private fun make(
             context: Context,
-            trust: SampleLabTrust,
             client: Client,
             room: Room,
             roomId: String,
@@ -397,7 +396,7 @@ class SampleLabSession private constructor(
             parentScope: CoroutineScope,
         ): SampleLabSession {
             val scope = CoroutineScope(parentScope.coroutineContext + SupervisorJob(parentScope.coroutineContext[kotlinx.coroutines.Job]))
-            val stack = ElementCallStack.Builder(context, SdkMatrixBackend(client, scope, open = trust::open))
+            val stack = ElementCallStack.Builder(context, SdkMatrixBackend(client, scope))
                 .roomContext(SdkElementCallRoomContext(client))
                 // The host that wants control of the format (feature-hq 043 R13): the code's, or what Developer options set.
                 .preferencesStore(SampleLabPreferencesStore(context))
