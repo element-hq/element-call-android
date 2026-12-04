@@ -28,6 +28,7 @@ import io.element.android.call.api.rtc.MatrixRtcStreamState
 import io.element.android.call.api.rtc.MatrixRtcVideoCodec
 import io.element.android.call.api.rtc.MatrixRtcVideoFrame
 import io.element.android.call.api.rtc.id.UserId
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
@@ -286,6 +287,15 @@ open class ElementCallScreenStatePreviewParam : PreviewParameterProvider<Element
                 participants = listOf(aLocalParticipant(), aRemoteSharingParticipant(), aStaleParticipant()),
                 videoFrames = mapOf("$A_REMOTE_MEMBER_ID#SCREEN_SHARE" to emptyFlow(), A_REMOTE_MEMBER_ID to emptyFlow()),
             ),
+            // The same call in Low bandwidth mode: cameras off, the share kept, the banner over the bar (055 R1, R7).
+            anElementCallScreenState(
+                connection = ElementCallConnection.Connected,
+                memberCount = 3,
+                participants = listOf(aLocalParticipant(), aRemoteSharingParticipant(), aStaleParticipant()),
+                videoFrames = mapOf("$A_REMOTE_MEMBER_ID#SCREEN_SHARE" to emptyFlow(), A_REMOTE_MEMBER_ID to emptyFlow()),
+                isScreenShareAvailable = true,
+                isLowBandwidthMode = true,
+            ),
             // Four people, the small call's 2x2 (spec 019 R6); five, the fifth centred (R11); six, the grid (003 R29, R30).
             anElementCallScreenState(
                 connection = ElementCallConnection.Connected,
@@ -400,6 +410,7 @@ fun anElementCallScreenState(
     isScreenShareAvailable: Boolean = false,
     isScreenSharing: Boolean = false,
     isTileStatsVisible: Boolean = false,
+    isLowBandwidthMode: Boolean = false,
     // Never a real stream in a preview: the tile draws a placeholder under LocalInspectionMode and
     // touches no GL, so a flow here would only be collected and ignored. What matters for a preview
     // is which members have an entry, since that is what decides who gets a tile.
@@ -456,16 +467,17 @@ fun anElementCallScreenState(
     isScreenSharing = isScreenSharing,
     isScreenShareStartEnabled = isScreenShareStartEnabled,
     isTileStatsVisible = isTileStatsVisible,
+    isLowBandwidthMode = isLowBandwidthMode,
     videoFrames = videoFrames.toImmutableMap(),
     roomName = roomName,
     isDm = isDm,
     connectedAtElapsedMs = connectedAtElapsedMs,
     // Derived rather than passed, so a preview cannot describe a call whose tiles disagree with its
     // participants - which is exactly the sort of state the real presenter can never produce.
-    tiles = previewCallTiles(connection, participants, activeSpeakerIds, handRaisedIds, isFrontCamera),
+    tiles = previewCallTiles(connection, participants, activeSpeakerIds, handRaisedIds, isFrontCamera).withCamerasOff(isLowBandwidthMode),
     // As the presenter chooses it with nothing remembered: the first hero, the speaker past the threshold, else nothing.
     spotlight = CallSpotlight.choose(
-        previewCallTiles(connection, participants, activeSpeakerIds, handRaisedIds, isFrontCamera),
+        previewCallTiles(connection, participants, activeSpeakerIds, handRaisedIds, isFrontCamera).withCamerasOff(isLowBandwidthMode),
         shownHeroId = null,
         lastSpeakerId = null
     ),
@@ -480,6 +492,7 @@ fun anElementCallScreenState(
             (participants.count() >= 3 || participants.any { it.isLocal && it.memberId in handRaisedIds }),
         showsReactionControl = participants.any { it.isLocal } && participants.count() >= 3,
         isScreenShareAvailable = isScreenShareAvailable,
+        showsLowBandwidthModeControl = participants.any { it.isLocal } && participants.count() >= 3,
     ),
     presentedSheet = presentedSheet,
     reactionCatalogue = A_PREVIEW_REACTION_CATALOGUE,
@@ -608,6 +621,10 @@ fun aStaleParticipant() = MatrixRtcParticipant(
     unableToDecrypt = null,
     streams = emptyList(),
 )
+
+/** As the controller masks the roster in Low bandwidth mode (055 R11): every camera off, shares as they are. */
+private fun ImmutableList<CallTileData>.withCamerasOff(isLowBandwidthMode: Boolean): ImmutableList<CallTileData> =
+    if (isLowBandwidthMode) map { if (it.streamKind == MatrixRtcStreamKind.CAMERA) it.copy(hasVideo = false) else it }.toImmutableList() else this
 
 /** Our own tile first, then the core's shape of the rest: what the presenter builds from a snapshot. */
 private fun previewCallTiles(

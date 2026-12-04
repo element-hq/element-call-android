@@ -100,6 +100,10 @@ data class MatrixRtcTileRoster(
     val ranked: List<MatrixRtcTile>
         get() = order.mapNotNull { detail[it.id] }
 
+    /** Every camera drawn as off and screen shares as they are, the order unchanged: Low bandwidth mode (feature-hq 055 R11). */
+    fun withCamerasOff(): MatrixRtcTileRoster =
+        copy(detail = detail.mapValues { (id, tile) -> if (id.kind == MatrixRtcTileKind.PERSON) tile.copy(hasVideo = false) else tile })
+
     companion object {
         val EMPTY = MatrixRtcTileRoster(order = emptyList(), detail = emptyMap())
     }
