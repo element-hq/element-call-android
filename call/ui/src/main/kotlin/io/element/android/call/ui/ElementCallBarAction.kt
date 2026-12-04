@@ -16,6 +16,9 @@ enum class ElementCallBarAction {
     RAISED_HAND,
     REACTIONS,
     SCREEN_SHARE,
+
+    /** Its switch, in group calls only (feature-hq 055 R19). Never a button of its own: Reactions is always beside it. */
+    LOW_BANDWIDTH_MODE,
 }
 
 /** What the control bar shows before hang-up: the bar keeps to five full-size controls (009 R17). */
@@ -38,10 +41,12 @@ internal fun extraActions(
     showsRaiseHandControl: Boolean,
     showsReactionControl: Boolean,
     isScreenShareAvailable: Boolean,
+    showsLowBandwidthModeControl: Boolean,
 ): ImmutableList<ElementCallBarAction> = buildList {
     if (showsRaiseHandControl) add(ElementCallBarAction.RAISED_HAND)
     if (showsReactionControl) add(ElementCallBarAction.REACTIONS)
     if (isScreenShareAvailable) add(ElementCallBarAction.SCREEN_SHARE)
+    if (showsLowBandwidthModeControl) add(ElementCallBarAction.LOW_BANDWIDTH_MODE)
 }.toImmutableList()
 
 internal fun List<ElementCallBarAction>.toBarSlot(): ElementCallBarSlot? = when (size) {

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertWithMessage
+import io.element.android.call.api.ElementCallController
 import io.element.android.call.api.ElementCallData
 import io.element.android.call.api.rtc.MatrixRtcCallIntent
 import io.element.android.call.api.rtc.MatrixRtcStreamKind
@@ -54,11 +55,16 @@ import org.robolectric.Shadows.shadowOf
 
 /**
  * A share that arrives while another is shown starts paused, off the spotlight's page; a swipe to it shows it and asks for
- * its video (003 R22, R24). Real swipes, through the real controller and stage.
+ * its video (003 R22, R24), in Low bandwidth mode as out of it (055 R21). Real swipes, through the real controller and stage.
  */
 class HeroSwipeTest : RobolectricTest() {
     @Test
-    fun `a share that arrives ahead of the shown one is received once swiped to`() {
+    fun `a share started during Low bandwidth mode is received once swiped to`() = play(isLowBandwidthMode = true)
+
+    @Test
+    fun `a share that arrives ahead of the shown one is received once swiped to`() = play(isLowBandwidthMode = false)
+
+    private fun play(isLowBandwidthMode: Boolean) {
         val scheduler = TestCoroutineScheduler()
         val dispatcher = StandardTestDispatcher(scheduler)
         val controllerJob = SupervisorJob()
@@ -92,7 +98,7 @@ class HeroSwipeTest : RobolectricTest() {
             mainClock.advanceTimeBy(2_000)
             settle(scheduler)
             try {
-                swipeBetweenShares(client, hooks, scheduler)
+                swipeBetweenShares(client, controller, hooks, scheduler, isLowBandwidthMode)
             } finally {
                 controllerJob.cancel()
                 settle(scheduler)
@@ -102,13 +108,17 @@ class HeroSwipeTest : RobolectricTest() {
 
     private fun AndroidComposeUiTest<ComponentActivity>.swipeBetweenShares(
         client: FakeMatrixRtcClient,
+        controller: ElementCallController,
         hooks: CallStageTestHooks,
         scheduler: TestCoroutineScheduler,
+        isLowBandwidthMode: Boolean,
     ) {
         val session = ScriptedMatrixRtcCall(client)
         session.start()
         val people = arrayOf(aTile(SHARER), aTile(OTHER), aTile(LATE_SHARER))
         session.call.pushRoster(aRoster(aTile(SHARER, MatrixRtcTileKind.SCREEN_SHARE), *people))
+        settle(scheduler)
+        if (isLowBandwidthMode) controller.setLowBandwidthMode(true)
         settle(scheduler)
 
         // The core ranks the newest share first: it arrives on the page before the one shown.

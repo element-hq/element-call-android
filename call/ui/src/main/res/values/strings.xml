@@ -6,8 +6,9 @@
   -->
 <resources>
     <!--
-      ~ Product names and versions, nothing to translate, and the label of a temporary developer option. Every other
-      ~ string is in localazy.xml, downloaded from the element-call Localazy project (CONTRIBUTING.md, "Strings").
+      ~ Product names and versions, nothing to translate, the label of a temporary developer option, and strings not yet in
+      ~ Localazy. Every other string is in localazy.xml, downloaded from the element-call Localazy project (CONTRIBUTING.md,
+      ~ "Strings").
       -->
     <!-- Video codec names, as the Developer options sheet lists them (feature-hq 043 R15). -->
     <string name="element_call_video_codec_vp8" translatable="false">VP8</string>
@@ -17,4 +18,11 @@
     <!-- A core option marked temporary (spec 049), so kept out of Localazy and removed with it. -->
     <string name="element_call_developer_options_livekit_get_token_android" translatable="false">Use CS-API get_token auth</string>
     <string name="element_call_developer_options_livekit_get_token_description_android" translatable="false">Take the LiveKit token from your homeserver’s get_token when your transport offers it, and /sfu/get otherwise. Takes effect the next time you join a call.</string>
+    <!-- Not yet in Localazy: Low bandwidth mode (feature-hq 055). See docs/FEEDBACK.md, "Not yet in Localazy". -->
+    <string name="element_call_low_bandwidth_mode" translatable="false">Low bandwidth mode</string>
+    <string name="element_call_low_bandwidth_mode_on" translatable="false">Low bandwidth mode on</string>
+    <string name="element_call_a11y_turn_off_low_bandwidth_mode" translatable="false">Turn off Low bandwidth mode</string>
+    <string name="element_call_a11y_unavailable_low_bandwidth" translatable="false">Unavailable during Low bandwidth mode</string>
+    <string name="element_call_low_bandwidth_camera_unavailable" translatable="false">The camera can’t be turned on during Low bandwidth mode. To turn it off, select Cancel on the Low bandwidth mode banner.</string>
+    <string name="element_call_low_bandwidth_screen_share_unavailable" translatable="false">Screen sharing isn’t available during Low bandwidth mode. To turn it off, select Cancel on the Low bandwidth mode banner.</string>
 </resources>

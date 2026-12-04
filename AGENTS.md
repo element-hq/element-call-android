@@ -162,7 +162,9 @@ until one does.
 ## What is temporary
 
 Anything that exists because the SDK or the core does not yet expose what the call needs has its removal recipe in
-`docs/FEEDBACK.md`. Today, nothing.
+`docs/FEEDBACK.md`. Today, Low bandwidth mode: it writes each stream's constraints itself because the core's
+`setReceiveVideo` hides shares (FEEDBACK.md, "Low bandwidth mode is written per stream"), and its strings are in
+`call/ui`'s `strings.xml` until their keys are in Localazy (FEEDBACK.md, "Not yet in Localazy").
 
 ## The SDK edge
 

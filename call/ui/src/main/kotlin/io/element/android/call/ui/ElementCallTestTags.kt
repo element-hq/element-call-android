@@ -75,6 +75,7 @@ object ElementCallTestTags {
     /** The hand and the share, as the bar's own control or as the More sheet's row. */
     const val RAISED_HAND = "raisedHand"
     const val SCREEN_SHARE = "screenShare"
+    const val CAMERA = "camera"
 
     /** What opens the picker, the bar's control or the More sheet's row; the picker; each reaction by its catalogue name. */
     const val REACTIONS = "reactions"
@@ -84,4 +85,6 @@ object ElementCallTestTags {
 
     /** The raised-hand banner's Cancel, which lowers our hand. */
     const val LOWER_HAND = "lowerHand"
+    const val LOW_BANDWIDTH_MODE_CANCEL = "lowBandwidthModeCancel"
+    const val LOW_BANDWIDTH_MODE = "lowBandwidthMode"
 }

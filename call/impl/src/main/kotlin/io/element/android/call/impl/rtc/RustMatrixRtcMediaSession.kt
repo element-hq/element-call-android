@@ -57,6 +57,7 @@ import org.matrix.rtc.FfiAudioSourceConfig
 import org.matrix.rtc.FfiLocalTrack
 import org.matrix.rtc.FfiMediaConstraints
 import org.matrix.rtc.FfiPublishOptions
+import org.matrix.rtc.FfiQualityLimit
 import org.matrix.rtc.FfiStreamKind
 import org.matrix.rtc.FfiVideoCodecPreference
 import org.matrix.rtc.FfiVideoDetail
@@ -555,40 +556,44 @@ internal class RustMatrixRtcMediaSession(
         val key = MatrixRtcStreamRef(memberId, kind)
         if (appliedConstraints[key] == constraints) return@runCatchingExceptions
         appliedConstraints[key] = constraints
-
-        withContext(ffiDispatcher) {
-            mediaSession.setConstraints(
-                memberId,
-                kind.map(),
-                FfiMediaConstraints(
-                    // The core's three demands: `enabled = false` releases the stream as far as the
-                    // transport allows, `visible = false` pauses the sender with the subscription kept.
-                    enabled = constraints.isEnabled,
-                    visible = constraints.isVisible,
-                    // Dimensions rather than a quality band. The layout knows the exact size it is
-                    // drawing at, and a band would be our guess about that same number.
-                    detail = if (constraints.isVisible) {
-                        FfiVideoDetail.Dimensions(constraints.widthPx.toUInt(), constraints.heightPx.toUInt())
-                    } else {
-                        FfiVideoDetail.Auto
-                    },
-                )
-            )
-        }
-        Timber.d(
-            "MatrixRTC: constraints for $memberId $kind - " +
-                when {
-                    !constraints.isEnabled -> "released"
-                    !constraints.isVisible -> "paused"
-                    else -> "${constraints.widthPx}x${constraints.heightPx}"
-                }
-        )
+        sendConstraints(key, constraints)
     }.onFailure {
         Timber.w(it, "MatrixRTC: could not set video constraints for $memberId")
     }
 
-    /** Last constraints actually sent per stream, so unchanged ones are not sent again. */
+    private suspend fun sendConstraints(key: MatrixRtcStreamRef, constraints: MatrixRtcVideoConstraints) {
+        val sent = constraints.toFfi(key.kind, isLowBandwidth)
+        withContext(ffiDispatcher) { mediaSession.setConstraints(key.memberId, key.kind.map(), sent) }
+        Timber.d(
+            "MatrixRTC: constraints for ${key.memberId} ${key.kind} - " +
+                when {
+                    !sent.enabled -> "released"
+                    !sent.visible -> "paused"
+                    else -> "${sent.detail}"
+                }
+        )
+    }
+
+    /**
+     * Not the core's `setReceiveVideo`: it pauses screen shares too, and hides a share published while it is off from
+     * the roster (feature-hq 055 core feedback, 2026-12-03). The stage's constraints are rewritten instead.
+     */
+    override suspend fun setLowBandwidth(enabled: Boolean) {
+        if (isLowBandwidth == enabled) return
+        isLowBandwidth = enabled
+        Timber.i("MatrixRTC: low bandwidth ${if (enabled) "on" else "off"}, ${appliedConstraints.size} streams constrained again")
+        // Streams never constrained need nothing: the core keeps an unconstrained video paused.
+        appliedConstraints.forEach { (key, constraints) ->
+            runCatchingExceptions { sendConstraints(key, constraints) }
+                .onFailure { Timber.w(it, "MatrixRTC: could not constrain ${key.memberId} ${key.kind} again") }
+        }
+    }
+
+    /** Last constraints the stage asked for per stream, so unchanged ones are not sent again. */
     private val appliedConstraints = ConcurrentHashMap<MatrixRtcStreamRef, MatrixRtcVideoConstraints>()
+
+    @Volatile
+    private var isLowBandwidth = false
 
     override suspend fun publishMicrophone(muted: Boolean): Result<Unit> = runCatchingExceptions {
         if (microphoneTrack != null) return@runCatchingExceptions
@@ -861,6 +866,23 @@ internal fun streamsToPoll(composed: Collection<MatrixRtcTileId>, withMicrophone
         .filter { it in withMicrophone }
         .map { MatrixRtcStreamRef(it, MatrixRtcStreamKind.MICROPHONE) }
     return (tiles + microphones).distinct()
+}
+
+/**
+ * What the core is asked for one video stream. `enabled = false` releases it as far as the transport allows,
+ * `visible = false` pauses the sender with the subscription kept; a shown stream asks for its drawn size rather than a
+ * quality band, which would be our guess at that same number. In Low bandwidth mode a camera is paused and a shown
+ * share is held at its lowest layer, whatever its tile's size (feature-hq 055 R1, R21).
+ */
+internal fun MatrixRtcVideoConstraints.toFfi(kind: MatrixRtcStreamKind, isLowBandwidth: Boolean): FfiMediaConstraints = when {
+    isLowBandwidth && kind == MatrixRtcStreamKind.CAMERA -> FfiMediaConstraints(enabled = isEnabled, visible = false, detail = FfiVideoDetail.Auto)
+    isLowBandwidth && kind == MatrixRtcStreamKind.SCREEN_SHARE && isEnabled && isVisible ->
+        FfiMediaConstraints(enabled = true, visible = true, detail = FfiVideoDetail.Quality(FfiQualityLimit.LOW))
+    else -> FfiMediaConstraints(
+        enabled = isEnabled,
+        visible = isVisible,
+        detail = if (isVisible) FfiVideoDetail.Dimensions(widthPx.toUInt(), heightPx.toUInt()) else FfiVideoDetail.Auto,
+    )
 }
 
 /** Whose audio we try to play: every remote person tile in the order. Whether they have a microphone, opening it tells us. */

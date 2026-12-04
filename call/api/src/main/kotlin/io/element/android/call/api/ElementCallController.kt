@@ -126,6 +126,13 @@ interface ElementCallController {
     /** Show or hide the per-tile debug readout; only with [ElementCallOptions.isDeveloperModeEnabled]. See [ElementCallSnapshot.isTileStatsVisible]. */
     fun toggleTileStats()
 
+    /**
+     * Turn Low bandwidth mode on or off for this call (feature-hq 055), at any moment, joining and reconnecting
+     * included (R17). On saves the camera as it is, turns it off and stops a screen share; off turns the camera back on
+     * if it was on (R2, R5). Not gated on developer mode. See [ElementCallSnapshot.isLowBandwidthMode].
+     */
+    fun setLowBandwidthMode(enabled: Boolean)
+
     /** [ElementCallOptions.isDeveloperModeEnabled], for the screen. */
     val isDeveloperModeEnabled: Boolean
 

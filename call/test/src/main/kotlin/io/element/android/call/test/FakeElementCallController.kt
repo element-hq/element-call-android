@@ -195,6 +195,13 @@ class FakeElementCallController(
         toggleTileStatsCount++
     }
 
+    /** Every [setLowBandwidthMode] call, in order. The snapshot is the test's to set. */
+    val lowBandwidthModeCalls = mutableListOf<Boolean>()
+
+    override fun setLowBandwidthMode(enabled: Boolean) {
+        lowBandwidthModeCalls += enabled
+    }
+
     override fun videoFrames(memberId: String, kind: MatrixRtcStreamKind): Flow<MatrixRtcVideoFrame> {
         val ref = MatrixRtcStreamRef(memberId, kind)
         videoFramesRequests += ref

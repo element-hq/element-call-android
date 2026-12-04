@@ -87,6 +87,8 @@ data class ElementCallScreenState(
     val isScreenShareStartEnabled: Boolean,
     /** Whether tiles are showing their debug readout, toggled from the Preferences sheet in developer mode. */
     val isTileStatsVisible: Boolean,
+    /** No camera either way and shares at their lowest layer, for this call (feature-hq 055). */
+    val isLowBandwidthMode: Boolean,
     /**
      * Video by [CallTileData.tileId], for the tiles that have video - ourselves included. Empty
      * before media connects, and a tile absent from it has no video to show.
@@ -208,6 +210,9 @@ data class ElementCallScreenState(
 
     /** The way down in one tap, since the control that raised it may be behind More (009 R2, R17). Under a sheet, hidden. */
     val showsRaisedHandBanner: Boolean get() = isHandRaised && showsRaiseHandControl && presentedSheet == null
+
+    /** That the mode is on, and the way out, in every call while it is (055 R20). Under a sheet, hidden, as the hand's. */
+    val showsLowBandwidthBanner: Boolean get() = isLowBandwidthMode && presentedSheet == null
 
     val fullscreenTile: CallTileData?
         get() = fullscreenTileId?.let { id -> tiles.firstOrNull { it.tileId == id } }

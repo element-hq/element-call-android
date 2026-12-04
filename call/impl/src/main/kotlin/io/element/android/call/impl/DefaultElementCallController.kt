@@ -50,6 +50,7 @@ import io.element.android.call.api.rtc.MatrixRtcScreenCaptureToken
 import io.element.android.call.api.rtc.MatrixRtcSignallingHealth
 import io.element.android.call.api.rtc.MatrixRtcStreamKind
 import io.element.android.call.api.rtc.MatrixRtcTileId
+import io.element.android.call.api.rtc.MatrixRtcTileRoster
 import io.element.android.call.api.rtc.MatrixRtcVideoCodec
 import io.element.android.call.api.rtc.MatrixRtcVideoConstraints
 import io.element.android.call.api.rtc.MatrixRtcVideoFrame
@@ -345,6 +346,12 @@ internal class DefaultElementCallController(
     /** Whether the user has turned the camera on or off before media. Their choice wins over the settled intent (045 C24). */
     private var isCameraChosenByUser = false
 
+    /** Low bandwidth mode's copy of the snapshot's flag, for the roster mask (feature-hq 055). */
+    private val isLowBandwidth = MutableStateFlow(false)
+
+    /** The camera as it was when Low bandwidth mode came on, turned back on when it goes off (055 R5). Null while off. */
+    private var cameraToRestore: Boolean? = null
+
     /**
      * Whether the camera question the screen asks up front, on a call that asked for video, is still unanswered.
      * Its answer is not a tap on the camera button, so a grant then starts the camera only if the call joins with it.
@@ -441,6 +448,8 @@ internal class DefaultElementCallController(
                 joinsWithCamera = false
                 isCameraChosenByUser = false
                 isUpFrontCameraAnswerPending = false
+                isLowBandwidth.value = false
+                cameraToRestore = null
                 // Started here rather than after joining, because the bar is on screen from this
                 // moment and a call labelled with a room id would be worse than one labelled late.
                 roomJob = scope.launch { observeRoom(callData) }
@@ -783,6 +792,12 @@ internal class DefaultElementCallController(
             // button, in setCameraEnabled, and nowhere else. The up-front answer can also land once
             // the call is running, and then it starts the camera only if the call joins with it.
             if (isUpFrontAnswer && !joinsWithCamera) return@launch
+            // The grant is kept; the camera waits for the mode to end (055 C7).
+            if (isLowBandwidth.value) {
+                Timber.i("ElementCall: camera granted during Low bandwidth mode, it comes on when the mode ends")
+                cameraToRestore = true
+                return@launch
+            }
             call?.setCameraEnabled(true)
         }
     }
@@ -836,6 +851,11 @@ internal class DefaultElementCallController(
      */
     override fun setCameraEnabled(enabled: Boolean) {
         scope.launch {
+            if (isLowBandwidth.value) {
+                // Off sticks past the mode; on waits for it (055 R5, C7). The camera is already off.
+                if (enabled) Timber.w("ElementCall: the camera cannot come on during Low bandwidth mode") else cameraToRestore = false
+                return@launch
+            }
             val call = call
             if (call == null) {
                 joinsWithCamera = enabled
@@ -872,6 +892,53 @@ internal class DefaultElementCallController(
         if (!options.isDeveloperModeEnabled) return
         updateState { it.copy(isTileStatsVisible = !it.isTileStatsVisible) }
     }
+
+    override fun setLowBandwidthMode(enabled: Boolean) {
+        scope.launch {
+            val current = _state.value ?: return@launch
+            if (current.isLowBandwidthMode == enabled) return@launch
+            // Not a call yet: the lobby never offers it, and every call starts with it off (055 R3, R19).
+            if (current.connection is ElementCallConnection.Lobby) return@launch
+            val call = call
+            Timber.i("ElementCall: Low bandwidth mode ${if (enabled) "on" else "off"}")
+            if (enabled) {
+                // What the button shows: the capturing camera once media is up, what the call joins with before (R5).
+                cameraToRestore = if (call == null) joinsWithCamera else current.isCameraEnabled
+                isLowBandwidth.value = true
+                updateState { it.copy(isLowBandwidthMode = true, roster = call?.tiles?.value?.maskedForMode() ?: it.roster) }
+                call?.setLowBandwidth(true)
+                if (call == null) {
+                    joinsWithCamera = false
+                    updateState { it.copy(isCameraEnabled = false) }
+                    syncCamera()
+                } else {
+                    call.setCameraEnabled(false)
+                }
+                // Not restarted when the mode ends: a new share needs the system's consent again (R2).
+                if (current.isScreenSharing && call != null) {
+                    call.setScreenShareEnabled(enabled = false)
+                    platform.startForegroundService(isProjecting = false)
+                }
+            } else {
+                val restore = cameraToRestore == true
+                cameraToRestore = null
+                isLowBandwidth.value = false
+                updateState { it.copy(isLowBandwidthMode = false, roster = call?.tiles?.value ?: it.roster) }
+                call?.setLowBandwidth(false)
+                if (!restore) return@launch
+                if (call == null) {
+                    joinsWithCamera = true
+                    updateState { it.copy(isCameraEnabled = true) }
+                    syncCamera()
+                } else if (_state.value?.isCameraPermissionGranted == true) {
+                    call.setCameraEnabled(true).onFailure { Timber.w(it, "ElementCall: the camera did not come back after Low bandwidth mode") }
+                }
+            }
+        }
+    }
+
+    /** Masked once, here, so that no reader opens a camera the mode does not receive (055 R11, C4). */
+    private fun MatrixRtcTileRoster.maskedForMode() = if (isLowBandwidth.value) withCamerasOff() else this
 
     override fun setShowsReactions(shows: Boolean) = storedPreferences.setShowsReactions(shows)
 
@@ -938,6 +1005,10 @@ internal class DefaultElementCallController(
         scope.launch {
             val currentCall = call ?: return@launch
             if (token != null) {
+                if (isLowBandwidth.value) {
+                    Timber.w("ElementCall: no screen share during Low bandwidth mode, ignoring the share request")
+                    return@launch
+                }
                 if (!options.isScreenSharingEnabled) {
                     Timber.w("ElementCall: screen sharing is not enabled in the options, ignoring the share request")
                     return@launch
@@ -1070,7 +1141,10 @@ internal class DefaultElementCallController(
             val current = _state.value ?: return
             val isVideo = intent == MatrixRtcCallIntent.VIDEO
             // A refusal already in is the user's answer too (042 R10).
-            val camera = if (isCameraChosenByUser) current.isCameraEnabled else isVideo && !current.isCameraPermissionRefused
+            val wanted = if (isCameraChosenByUser) current.isCameraEnabled else isVideo && !current.isCameraPermissionRefused
+            // During Low bandwidth mode the intent is what the mode restores, and asks no camera now (055 R5, C11).
+            val camera = wanted && !isLowBandwidth.value
+            if (isLowBandwidth.value && !isCameraChosenByUser) cameraToRestore = wanted
             joinsWithCamera = camera
             isUpFrontCameraAnswerPending = camera && !current.isCameraPermissionGranted
             Timber.i("ElementCall: the call is ${if (isVideo) "video" else "voice"}, the camera ${if (camera) "on" else "off"}")
@@ -1099,6 +1173,8 @@ internal class DefaultElementCallController(
         }
         // Under the camera's lock: from here the media session drives the camera, and a lobby start in flight finishes first.
         cameraMutex.withLock { call = connected }
+        // Before anything the stage asks for reaches the session (055 R17).
+        if (isLowBandwidth.value) connected.setLowBandwidth(true)
         connected.setComposedTiles(composedTiles)
         detailWindow?.let { connected.setDetailWindow(it) }
         rankingThreshold?.let { connected.setRankingThreshold(it) }
@@ -1211,7 +1287,7 @@ internal class DefaultElementCallController(
         fun observe(block: suspend () -> Unit) = launch(start = CoroutineStart.UNDISPATCHED) { block() }
 
         observe { rtcCall.memberCount.collect { value -> updateState { it.copy(memberCount = value) } } }
-        observe { call.tiles.collect { value -> updateState { it.copy(roster = value) } } }
+        observe { call.tiles.collect { value -> updateState { it.copy(roster = value.maskedForMode()) } } }
         observe { call.interruptions.collect { interruptionRecord.value = it } }
         keySpells.clear()
         observe {
