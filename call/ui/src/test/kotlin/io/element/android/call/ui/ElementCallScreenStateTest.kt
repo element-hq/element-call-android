@@ -212,6 +212,22 @@ class ElementCallScreenStateTest {
         }
     }
 
+    /** Composables keep the sink through `rememberUpdatedState`, which keeps the first of a run of equal ones. */
+    @Test
+    fun `a sink kept from an earlier state acts on the latest snapshot`() = runTest {
+        val controller = FakeElementCallController(
+            initialState = aConnectedSnapshot().copy(isCameraPermissionGranted = true, isCameraEnabled = false),
+        )
+        moleculeFlow(RecompositionMode.Immediate) { rememberElementCallScreenState(controller, aNavigator()) }.test {
+            val keptSink = awaitItem().eventSink
+            controller.state.value = controller.state.value?.copy(isCameraEnabled = true)
+            consumeItemsUntilPredicate { it.isCameraEnabled }
+            keptSink(ElementCallScreenEvent.ToggleCamera)
+            assertThat(controller.cameraEnabledCalls).containsExactly(false)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @Test
     fun `opening the app settings reaches the navigator`() = runTest {
         val controller = FakeElementCallController(initialState = aConnectedSnapshot())
