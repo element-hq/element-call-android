@@ -148,25 +148,31 @@ internal fun ElementCallSettingsToggle(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ElementCallSettingsRowTitle(title = title, description = description, isEnabled = enabled, modifier = Modifier.weight(1f))
-        val colors = ElementCallTheme.colors
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.bgSubtlePrimary,
-                checkedTrackColor = colors.iconAccent,
-                uncheckedThumbColor = colors.textPrimary,
-                uncheckedTrackColor = colors.borderControl,
-                uncheckedBorderColor = colors.borderControl,
-                disabledCheckedThumbColor = colors.bgSubtlePrimary,
-                disabledCheckedTrackColor = colors.iconAccent.copy(alpha = DISABLED_ALPHA),
-                disabledUncheckedThumbColor = colors.textPrimary.copy(alpha = DISABLED_ALPHA),
-                disabledUncheckedTrackColor = colors.borderControl.copy(alpha = DISABLED_ALPHA),
-                disabledUncheckedBorderColor = colors.borderControl.copy(alpha = DISABLED_ALPHA),
-            ),
-        )
+        ElementCallSwitch(checked = checked, enabled = enabled)
     }
+}
+
+/** Drawn only: the row around it takes the input, so a setting is one target (043 C10). */
+@Composable
+internal fun ElementCallSwitch(checked: Boolean, enabled: Boolean = true) {
+    val colors = ElementCallTheme.colors
+    Switch(
+        checked = checked,
+        onCheckedChange = null,
+        enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = colors.bgSubtlePrimary,
+            checkedTrackColor = colors.iconAccent,
+            uncheckedThumbColor = colors.textPrimary,
+            uncheckedTrackColor = colors.borderControl,
+            uncheckedBorderColor = colors.borderControl,
+            disabledCheckedThumbColor = colors.bgSubtlePrimary,
+            disabledCheckedTrackColor = colors.iconAccent.copy(alpha = DISABLED_ALPHA),
+            disabledUncheckedThumbColor = colors.textPrimary.copy(alpha = DISABLED_ALPHA),
+            disabledUncheckedTrackColor = colors.borderControl.copy(alpha = DISABLED_ALPHA),
+            disabledUncheckedBorderColor = colors.borderControl.copy(alpha = DISABLED_ALPHA),
+        ),
+    )
 }
 
 /**

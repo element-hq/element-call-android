@@ -78,6 +78,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -196,13 +198,29 @@ fun ElementCallScreen(
                         modifier = Modifier.windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        val cameraFocusRequester = remember { FocusRequester() }
+                        var focusesCameraAfterCancel by remember { mutableStateOf(false) }
+                        // Cancel leaves with its banner, so keyboard focus goes to the camera it gave back (055 C16).
+                        LaunchedEffect(state.isLowBandwidthMode) {
+                            if (!state.isLowBandwidthMode && focusesCameraAfterCancel) cameraFocusRequester.requestFocus()
+                            focusesCameraAfterCancel = false
+                        }
+                        AnimatedVisibility(visible = state.showsLowBandwidthBanner, enter = fadeIn(), exit = fadeOut()) {
+                            LowBandwidthBanner(
+                                onCancel = {
+                                    focusesCameraAfterCancel = true
+                                    state.eventSink(ElementCallScreenEvent.SetLowBandwidthMode(false))
+                                },
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        }
                         AnimatedVisibility(visible = state.showsRaisedHandBanner, enter = fadeIn(), exit = fadeOut()) {
                             ElementCallRaisedHandBanner(
                                 isEnabled = state.isRaiseHandEnabled,
                                 onLower = { state.eventSink(ElementCallScreenEvent.ToggleRaisedHand) },
                             )
                         }
-                        CallControlsBar(state, onExplainMicrophone = { isMicrophoneDialogShown = true })
+                        CallControlsBar(state, onExplainMicrophone = { isMicrophoneDialogShown = true }, cameraFocusRequester = cameraFocusRequester)
                         // Fades at the tap, with the bar growing its other buttons in place (045 R24).
                         var lastLobby by remember { mutableStateOf(state.lobby) }
                         state.lobby?.let { lastLobby = it }
@@ -408,6 +426,7 @@ fun ElementCallScreen(
                         }
                     }
                 }
+                AnnounceLowBandwidthMode(state.isLowBandwidthMode)
                 // Over the stage, under what sits at its top: the duration, or the fullscreen tile's exit (034 R35).
                 CallInterruptions(
                     interruptions = state.interruptions,
@@ -768,6 +787,7 @@ private fun CallControlsBar(
     state: ElementCallScreenState,
     onExplainMicrophone: () -> Unit,
     modifier: Modifier = Modifier,
+    cameraFocusRequester: FocusRequester = remember { FocusRequester() },
 ) {
     Row(
         modifier = modifier
@@ -800,20 +820,36 @@ private fun CallControlsBar(
             isActive = state.isMicrophoneMuted,
             stateDescription = if (isMicrophoneRefused) stringResource(R.string.element_call_permission_microphone_title) else null,
         )
-        // Refused in the lobby, it looks unavailable but still answers a tap, which asks or explains (045 R28, 042 C5).
-        val isCameraRefused = (state.lobby as? ElementCallLobbyState.Ready)?.camera == ElementCallLobbyCamera.NOT_ALLOWED
-        RoundCallButton(
-            enabled = !isLoading,
-            looksDisabled = isCameraRefused,
-            onClick = { state.eventSink(ElementCallScreenEvent.ToggleCamera) },
-            icon = if (state.isCameraEnabled) ElementCallTheme.icons.cameraOn else ElementCallTheme.icons.cameraOff,
-            contentDescription = stringResource(
-                if (state.isCameraEnabled) R.string.element_call_a11y_turn_camera_off else R.string.element_call_a11y_turn_camera_on
-            ),
-            // Same reading as the mic: the highlighted button is the one that is switched off.
-            isActive = !state.isCameraEnabled,
-            stateDescription = if (isCameraRefused) stringResource(R.string.element_call_a11y_camera_not_allowed) else null,
-        )
+        if (state.isLowBandwidthMode) {
+            // Off and unavailable, still answering a tap with why (055 R4, R6).
+            LowBandwidthExplanation(stringResource(R.string.element_call_low_bandwidth_camera_unavailable)) { explain, explainModifier ->
+                RoundCallButton(
+                    looksDisabled = true,
+                    onClick = explain,
+                    icon = ElementCallTheme.icons.cameraOff,
+                    contentDescription = stringResource(R.string.element_call_a11y_turn_camera_on),
+                    isActive = false,
+                    stateDescription = stringResource(R.string.element_call_a11y_unavailable_low_bandwidth),
+                    modifier = explainModifier.focusRequester(cameraFocusRequester).testTag(ElementCallTestTags.CAMERA),
+                )
+            }
+        } else {
+            // Refused in the lobby, it looks unavailable but still answers a tap, which asks or explains (045 R28, 042 C5).
+            val isCameraRefused = (state.lobby as? ElementCallLobbyState.Ready)?.camera == ElementCallLobbyCamera.NOT_ALLOWED
+            RoundCallButton(
+                enabled = !isLoading,
+                looksDisabled = isCameraRefused,
+                onClick = { state.eventSink(ElementCallScreenEvent.ToggleCamera) },
+                icon = if (state.isCameraEnabled) ElementCallTheme.icons.cameraOn else ElementCallTheme.icons.cameraOff,
+                contentDescription = stringResource(
+                    if (state.isCameraEnabled) R.string.element_call_a11y_turn_camera_off else R.string.element_call_a11y_turn_camera_on
+                ),
+                // Same reading as the mic: the highlighted button is the one that is switched off.
+                isActive = !state.isCameraEnabled,
+                stateDescription = if (isCameraRefused) stringResource(R.string.element_call_a11y_camera_not_allowed) else null,
+                modifier = Modifier.focusRequester(cameraFocusRequester).testTag(ElementCallTestTags.CAMERA),
+            )
+        }
         // Absent in the lobby, the output included (design, 2026-11-25), grown in place at the tap (045 R24).
         AnimatedVisibility(visible = state.lobby == null, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -874,7 +910,20 @@ private fun CallBarSlot(state: ElementCallScreenState, slot: ElementCallBarSlot)
                 enabled = state.isReactionControlEnabled,
                 modifier = Modifier.testTag(ElementCallTestTags.REACTIONS),
             )
-            ElementCallBarAction.SCREEN_SHARE -> RoundCallButton(
+            ElementCallBarAction.SCREEN_SHARE -> if (state.isLowBandwidthMode && !state.isScreenSharing) {
+                LowBandwidthExplanation(stringResource(R.string.element_call_low_bandwidth_screen_share_unavailable)) { explain, explainModifier ->
+                    RoundCallButton(
+                        onClick = explain,
+                        icon = ElementCallTheme.icons.shareScreen,
+                        contentDescription = stringResource(R.string.element_call_a11y_start_screen_share),
+                        isActive = false,
+                        looksDisabled = true,
+                        stateDescription = stringResource(R.string.element_call_a11y_unavailable_low_bandwidth),
+                        modifier = explainModifier.testTag(ElementCallTestTags.SCREEN_SHARE),
+                    )
+                }
+            } else {
+                RoundCallButton(
                 onClick = { state.eventSink(ElementCallScreenEvent.ToggleScreenShare) },
                 icon = if (state.isScreenSharing) ElementCallTheme.icons.shareScreenActive else ElementCallTheme.icons.shareScreen,
                 contentDescription = stringResource(
@@ -884,6 +933,9 @@ private fun CallBarSlot(state: ElementCallScreenState, slot: ElementCallBarSlot)
                 enabled = state.isScreenSharing || state.isScreenShareStartEnabled,
                 modifier = Modifier.testTag(ElementCallTestTags.SCREEN_SHARE),
             )
+            }
+            // Only ever behind More, with Reactions beside it.
+            ElementCallBarAction.LOW_BANDWIDTH_MODE -> Unit
         }
     }
 }

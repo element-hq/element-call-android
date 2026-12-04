@@ -164,6 +164,12 @@ interface MatrixRtcMediaSession : AutoCloseable {
     ): Result<Unit>
 
     /**
+     * Low bandwidth mode (feature-hq 055): while on, every remote camera is paused and every screen share is held at
+     * its lowest layer, whatever [setVideoConstraints] asks; off restores what it asked. Audio is never touched.
+     */
+    suspend fun setLowBandwidth(enabled: Boolean)
+
+    /**
      * Start capturing and publishing the microphone, [muted] deciding the state it is published in.
      *
      * Publishing an already-muted track is what a call joined muted needs: mute the publication

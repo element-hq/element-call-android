@@ -166,6 +166,11 @@ data class ElementCallSnapshot(
      */
     val isTileStatsVisible: Boolean = false,
     /**
+     * Low bandwidth mode (feature-hq 055): no camera either way, screen shares received at their lowest layer. Per call,
+     * never stored: a new call starts with it off (R3). While on, [roster] draws every remote camera as off (R11).
+     */
+    val isLowBandwidthMode: Boolean = false,
+    /**
      * The membership format this call joined with, null until the join starts. The store's value may have changed since
      * (043 R14); a failure is judged by this one (R18).
      */
@@ -195,9 +200,12 @@ data class ElementCallSnapshot(
      * window narrowed to a scrolled grid, a camera outside it is not seen here. The core is asked
      * for a call-wide flag (feature-hq `003` core feedback); until then the layout keeps the head of
      * the order in its window so the tiles most likely to carry video are in it.
+     *
+     * In Low bandwidth mode a received screen share does not count: leaving the app, the call is a call without video
+     * (055 R18).
      */
     val hasVideo: Boolean
-        get() = isCameraEnabled || roster.detail.values.any { it.hasVideo }
+        get() = isCameraEnabled || !isLowBandwidthMode && roster.detail.values.any { it.hasVideo }
 
     /**
      * Two people, the other filling the stage: our tile and one remote person, and no remote screen share. Such

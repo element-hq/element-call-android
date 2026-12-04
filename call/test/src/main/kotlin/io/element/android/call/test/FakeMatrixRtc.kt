@@ -455,8 +455,12 @@ class FakeMatrixRtcMediaSession(
         _isAudioTestToneEnabled.value = enabled
     }
 
+    /** Whether turning the camera on fails, as another app holding it does; the camera then stays off. */
+    var failsToStartCamera = false
+
     override suspend fun setCameraEnabled(enabled: Boolean): Result<Unit> {
         cameraEnabledCalls += enabled
+        if (enabled && failsToStartCamera) return Result.failure(IllegalStateException("the camera is in use"))
         camera?.let {
             if (enabled) {
                 it.start()
@@ -507,6 +511,13 @@ class FakeMatrixRtcMediaSession(
     ): Result<Unit> {
         videoConstraints += MatrixRtcStreamRef(memberId, kind) to constraints
         return Result.success(Unit)
+    }
+
+    /** Every [setLowBandwidth] call, in order. */
+    val lowBandwidthCalls = mutableListOf<Boolean>()
+
+    override suspend fun setLowBandwidth(enabled: Boolean) {
+        lowBandwidthCalls += enabled
     }
 
     override suspend fun disconnect(): Result<Unit> {
