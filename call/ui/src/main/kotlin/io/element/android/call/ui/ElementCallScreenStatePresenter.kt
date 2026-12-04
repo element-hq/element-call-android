@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -319,6 +320,12 @@ fun rememberElementCallScreenState(
         ?.takeIf { !it.isLocal }
         ?.let { candidate -> tiles.firstOrNull { it.id == candidate.id }?.tileId }
 
+    // References to a local function are all equal, so a `rememberUpdatedState(state.eventSink)` below would keep the first
+    // one, and with it the first composition's values. One sink for the screen's life, calling this composition's handler.
+    val latestHandler = remember { mutableStateOf<(ElementCallScreenEvent) -> Unit>(::handleEvent, neverEqualPolicy()) }
+    latestHandler.value = ::handleEvent
+    val eventSink = remember { { event: ElementCallScreenEvent -> latestHandler.value(event) } }
+
     return current.toState(
         videoFrames = videoFrames,
         tiles = tiles,
@@ -340,7 +347,7 @@ fun rememberElementCallScreenState(
         videoCodecs = if (settingsSheet == ElementCallSettingsSheet.DEVELOPER_OPTIONS) videoCodecs.value else persistentListOf(),
         isDeveloperModeEnabled = controller.isDeveloperModeEnabled,
         canRequestMicrophonePermission = navigator.canRequestMicrophonePermission,
-        eventSink = ::handleEvent,
+        eventSink = eventSink,
     )
 }
 
