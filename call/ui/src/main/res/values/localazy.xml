@@ -47,7 +47,9 @@
   <string name="element_call_a11y_switch_camera">"Switch camera"</string>
   <string name="element_call_a11y_turn_camera_off">"Turn the camera off"</string>
   <string name="element_call_a11y_turn_camera_on">"Turn the camera on"</string>
+  <string name="element_call_a11y_turn_off_low_bandwidth_mode">"Turn off Low bandwidth mode"</string>
   <string name="element_call_a11y_unavailable">"Unavailable"</string>
+  <string name="element_call_a11y_unavailable_low_bandwidth">"Unavailable during Low bandwidth mode"</string>
   <string name="element_call_a11y_unmute_microphone">"Unmute microphone"</string>
   <string name="element_call_action_back">"Back"</string>
   <string name="element_call_action_cancel">"Cancel"</string>
@@ -108,6 +110,10 @@
   <string name="element_call_lobby_microphone_allow">"Allow"</string>
   <string name="element_call_lobby_microphone_description">"Allow access to the microphone to join."</string>
   <string name="element_call_lobby_start">"Start group call"</string>
+  <string name="element_call_low_bandwidth_camera_unavailable">"The camera can\'t be turned on during Low bandwidth mode. To turn it off, select Cancel on the Low bandwidth mode banner."</string>
+  <string name="element_call_low_bandwidth_mode">"Low bandwidth mode"</string>
+  <string name="element_call_low_bandwidth_mode_on">"Low bandwidth mode on"</string>
+  <string name="element_call_low_bandwidth_screen_share_unavailable">"Screen sharing isn\'t available during Low bandwidth mode. To turn it off, select Cancel on the Low bandwidth mode banner."</string>
   <string name="element_call_lower_hand">"Lower hand"</string>
   <string name="element_call_more_title">"More options"</string>
   <string name="element_call_ok">"OK"</string>

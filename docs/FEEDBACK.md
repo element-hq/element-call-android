@@ -1114,18 +1114,6 @@ their lowest layer and reports unsubscribed publications:
    of `MatrixRtcVideoConstraints.toFfi` with `LowBandwidthConstraintsTest`.
 2. Remove this section, and the pointer in `AGENTS.md`'s "What is temporary".
 
-## Not yet in Localazy
-
-Low bandwidth mode's strings are in `call/ui/src/main/res/values/strings.xml`, marked `translatable="false"`, because
-their keys were not in the element-call Localazy project when the mode was built. Until they are, the mode is English
-in every language. To remove them:
-
-1. Add each key under the comment in `strings.xml` to Localazy's `mobile.json`, with its English text. iOS reads the
-   same keys.
-2. Run `./tools/localazy/download-strings.sh`: the keys arrive in `call/ui/src/main/res/values/localazy.xml`.
-3. Delete them, and their comment, from `strings.xml`; the build fails on a key in both files, which is the check.
-4. Remove this section, and the pointer in `AGENTS.md`'s "What is temporary".
-
 ## Host-side log lines worth keeping
 
 Each of these was added because a failure was indistinguishable from a different failure without it. Most now have
