@@ -147,6 +147,24 @@ class SampleElementCallController(
 
     override fun toggleTileStats() = update { it.copy(isTileStatsVisible = !it.isTileStatsVisible) }
 
+    /** The roster as the scenario gave it, so turning Low bandwidth mode off brings its cameras back. */
+    private var givenRoster: MatrixRtcTileRoster? = null
+    private var cameraToRestore = false
+
+    override fun setLowBandwidthMode(enabled: Boolean) {
+        val current = _state.value ?: return
+        if (current.isLowBandwidthMode == enabled) return
+        if (enabled) {
+            cameraToRestore = current.isCameraEnabled
+            givenRoster = current.roster
+            update { it.copy(isLowBandwidthMode = true, isScreenSharing = false, roster = it.roster.withCamerasOff()) }
+            setCameraEnabled(false)
+        } else {
+            update { it.copy(isLowBandwidthMode = false, roster = givenRoster ?: it.roster) }
+            if (cameraToRestore) setCameraEnabled(true)
+        }
+    }
+
     override val isDeveloperModeEnabled = true
     override val preferences = MutableStateFlow(ElementCallPreferences.DEFAULT)
     private val sentReactions = MutableSharedFlow<MatrixRtcReaction>(extraBufferCapacity = 8)
@@ -218,8 +236,9 @@ class SampleElementCallController(
                     avatarUrl = null,
                 )
             }
+            givenRoster = roster
             val next = snapshot.copy(
-                roster = roster,
+                roster = if (snapshot.isLowBandwidthMode) roster.withCamerasOff() else roster,
                 memberCount = roster.order.map { it.id.memberId }.distinct().size + 1,
                 roomMembers = (snapshot.roomMembers + members).toImmutableMap(),
             )

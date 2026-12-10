@@ -113,6 +113,9 @@ sealed interface ElementCallScreenEvent {
      */
     data object ToggleScreenShare : ElementCallScreenEvent
 
+    /** Turn Low bandwidth mode on or off: More's switch, or the banner's Cancel (feature-hq 055 R19, R20). */
+    data class SetLowBandwidthMode(val enabled: Boolean) : ElementCallScreenEvent
+
     data object ToggleAudioTestTone : ElementCallScreenEvent
 
     /** Send call audio to a specific device, chosen from `ElementCallScreenState.audioDevices`. */

@@ -100,6 +100,7 @@ fun rememberElementCallScreenState(
         showsRaiseHandControl = current?.showsRaiseHandControl == true,
         showsReactionControl = current?.showsReactionControl == true,
         isScreenShareAvailable = current?.isScreenShareAvailable == true,
+        showsLowBandwidthModeControl = current?.isGroupCall == true,
     )
     val reactionCatalogue = remember(controller) { lazy { controller.reactionCatalogue.toImmutableList() } }
     val videoCodecs = remember(controller) { lazy { controller.videoCodecs.toImmutableList() } }
@@ -187,6 +188,8 @@ fun rememberElementCallScreenState(
             is ElementCallScreenEvent.SetMicrophonePermissionGranted -> controller.setMicrophonePermissionGranted(event.granted)
             is ElementCallScreenEvent.SetCameraPermissionGranted -> controller.setCameraPermissionGranted(event.granted)
             ElementCallScreenEvent.ToggleCamera -> {
+                // The button explains itself instead, and no permission dialog opens under it (055 R6).
+                if (current?.isLowBandwidthMode == true) return
                 if (current?.isCameraPermissionGranted == true) {
                     controller.setCameraEnabled(!current.isCameraEnabled)
                 } else {
@@ -277,6 +280,8 @@ fun rememberElementCallScreenState(
             is StageChromeEvent.ScreenReaderChanged -> applyStageChrome(ElementCallChromeVisibility.Event.ScreenReader(event.isRunning))
             is SmallCallEvent.MoveOwnTile -> spotlightMemory.ownTileCorner = event.corner
             ElementCallScreenEvent.ToggleScreenShare -> {
+                // Likewise, and the sheet stays open on its explanation (055 R8).
+                if (current?.isLowBandwidthMode == true && !current.isScreenSharing) return
                 presentedSheet = null
                 if (current?.isScreenSharing == true) {
                     controller.setScreenShareEnabled(token = null)
@@ -292,6 +297,10 @@ fun rememberElementCallScreenState(
             ElementCallScreenEvent.Minimize -> {
                 presentedSheet = null
                 navigator.minimize()
+            }
+            is ElementCallScreenEvent.SetLowBandwidthMode -> {
+                presentedSheet = null
+                controller.setLowBandwidthMode(event.enabled)
             }
             ElementCallScreenEvent.ToggleRaisedHand -> {
                 // From the sheet, closed so the banner is in view (009 R17).
@@ -462,6 +471,13 @@ private val ElementCallSnapshot.showsRaiseHandControl: Boolean
 
 /** Under the hand's count with no exception: a reaction ends by itself (009 R33). */
 private val ElementCallSnapshot.showsReactionControl: Boolean
+    get() = isGroupCall
+
+/**
+ * More than two members, ourselves included, in the call (009 R2, 055 R19). Not the negation of [ElementCallSnapshot.isOneToOne]:
+ * two people with a remote share are not one-to-one on the stage, and still not a group call.
+ */
+private val ElementCallSnapshot.isGroupCall: Boolean
     get() = ownTile != null && peopleCount >= MIN_PEOPLE_FOR_HANDS_AND_REACTIONS
 
 /** Ourselves and every remote person; a share is a second tile for one of them. */
@@ -519,6 +535,7 @@ private fun ElementCallSnapshot?.toState(
     isScreenSharing = this?.isScreenSharing == true,
     isScreenShareStartEnabled = this?.ownTile?.connection.let { it != MatrixRtcConnectionState.RECONNECTING && it != MatrixRtcConnectionState.UNREACHABLE },
     isTileStatsVisible = this?.isTileStatsVisible == true,
+    isLowBandwidthMode = this?.isLowBandwidthMode == true,
     videoFrames = videoFrames,
     roomName = this?.roomName,
     isDm = this?.isDm == true,

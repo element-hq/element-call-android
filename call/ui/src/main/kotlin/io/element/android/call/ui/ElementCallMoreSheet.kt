@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -26,8 +27,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -82,23 +85,53 @@ internal fun ElementCallMoreSheetContent(state: ElementCallScreenState) {
                     testTag = ElementCallTestTags.REACTIONS,
                     onClick = { state.eventSink(ElementCallScreenEvent.Present(ElementCallSheet.REACTIONS)) },
                 )
-                ElementCallBarAction.SCREEN_SHARE -> MoreSheetRow(
-                    icon = if (state.isScreenSharing) ElementCallTheme.icons.shareScreenActive else ElementCallTheme.icons.shareScreen,
-                    text = stringResource(if (state.isScreenSharing) R.string.element_call_screen_share_stop else R.string.element_call_screen_share_start),
-                    isEnabled = state.isScreenSharing || state.isScreenShareStartEnabled,
-                    testTag = ElementCallTestTags.SCREEN_SHARE,
-                    onClick = { state.eventSink(ElementCallScreenEvent.ToggleScreenShare) },
+                ElementCallBarAction.SCREEN_SHARE -> if (state.isLowBandwidthMode && !state.isScreenSharing) {
+                    // The explanation on screen with no input at all; a tap says it for TalkBack and starts nothing (055 R8).
+                    val view = LocalView.current
+                    val explanation = stringResource(R.string.element_call_low_bandwidth_screen_share_unavailable)
+                    MoreSheetRow(
+                        icon = ElementCallTheme.icons.shareScreen,
+                        text = stringResource(R.string.element_call_screen_share_start),
+                        isEnabled = true,
+                        looksDisabled = true,
+                        supportingText = explanation,
+                        testTag = ElementCallTestTags.SCREEN_SHARE,
+                        onClick = { view.announceLowBandwidth(explanation) },
+                    )
+                } else {
+                    MoreSheetRow(
+                        icon = if (state.isScreenSharing) ElementCallTheme.icons.shareScreenActive else ElementCallTheme.icons.shareScreen,
+                        text = stringResource(if (state.isScreenSharing) R.string.element_call_screen_share_stop else R.string.element_call_screen_share_start),
+                        isEnabled = state.isScreenSharing || state.isScreenShareStartEnabled,
+                        testTag = ElementCallTestTags.SCREEN_SHARE,
+                        onClick = { state.eventSink(ElementCallScreenEvent.ToggleScreenShare) },
+                    )
+                }
+                ElementCallBarAction.LOW_BANDWIDTH_MODE -> LowBandwidthModeRow(
+                    isOn = state.isLowBandwidthMode,
+                    onChange = { state.eventSink(ElementCallScreenEvent.SetLowBandwidthMode(it)) },
                 )
             }
         }
     }
 }
 
-/** Disabled in an outage rather than removed, and said so, as the bar's own controls are (034 R15). */
+/**
+ * Disabled in an outage rather than removed, and said so, as the bar's own controls are (034 R15). [looksDisabled] draws the
+ * same and keeps the tap, for a row whose [supportingText] says why (055 R8).
+ */
 @Composable
-private fun MoreSheetRow(icon: ImageVector, text: String, isEnabled: Boolean, testTag: String, onClick: () -> Unit) {
+private fun MoreSheetRow(
+    icon: ImageVector,
+    text: String,
+    isEnabled: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+    looksDisabled: Boolean = false,
+    supportingText: String? = null,
+) {
     val unavailable = stringResource(R.string.element_call_a11y_unavailable)
-    val alpha = if (isEnabled) 1f else DISABLED_ROW_ALPHA
+    val alpha = if (isEnabled && !looksDisabled) 1f else DISABLED_ROW_ALPHA
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -110,7 +143,35 @@ private fun MoreSheetRow(icon: ImageVector, text: String, isEnabled: Boolean, te
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = ElementCallTheme.colors.iconPrimary.copy(alpha = alpha))
-        Text(text = text, style = ElementCallTheme.typography.bodyMdRegular, color = ElementCallTheme.colors.textPrimary.copy(alpha = alpha))
+        Column {
+            Text(text = text, style = ElementCallTheme.typography.bodyMdRegular, color = ElementCallTheme.colors.textPrimary.copy(alpha = alpha))
+            if (supportingText != null) {
+                Text(text = supportingText, style = ElementCallTheme.typography.bodySmRegular, color = ElementCallTheme.colors.textSecondary)
+            }
+        }
+    }
+}
+
+/** The mode's switch, in its own row with the video-off icon (055 R19, design 2026-12-02). Acts and closes the sheet. */
+@Composable
+private fun LowBandwidthModeRow(isOn: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = isOn, role = Role.Switch, onValueChange = onChange)
+            .testTag(ElementCallTestTags.LOW_BANDWIDTH_MODE)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(imageVector = ElementCallTheme.icons.cameraOff, contentDescription = null, tint = ElementCallTheme.colors.iconPrimary)
+        Text(
+            text = stringResource(R.string.element_call_low_bandwidth_mode),
+            style = ElementCallTheme.typography.bodyMdRegular,
+            color = ElementCallTheme.colors.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        ElementCallSwitch(checked = isOn)
     }
 }
 
@@ -121,6 +182,7 @@ internal class MoreSheetElementCallScreenStatePreviewParam : PreviewParameterPro
         anElementCallScreenState(participants = aSmallGroup(), isScreenShareAvailable = true),
         anElementCallScreenState(participants = aSmallGroup(), handRaisedIds = setOf(A_LOCAL_MEMBER_ID), isScreenShareAvailable = true, isScreenSharing = true),
         anElementCallScreenState(participants = aSmallGroup(), isRaiseHandEnabled = false, isReactionControlEnabled = false),
+        anElementCallScreenState(participants = aSmallGroup(), isScreenShareAvailable = true, isLowBandwidthMode = true),
     )
 }
 

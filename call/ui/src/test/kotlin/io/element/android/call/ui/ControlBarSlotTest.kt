@@ -30,15 +30,20 @@ class ControlBarSlotTest {
     @get:Rule val warmUpRule = WarmUpRule()
 
     @Test
-    fun `a group call offers the hand and reactions behind More, and the share after them`() = runTest {
+    fun `a group call offers the hand, reactions and Low bandwidth mode behind More, and the share before the mode`() = runTest {
         val group = aSlotSnapshot(aTile(A_LOCAL_MEMBER_ID), aTile(A_REMOTE_MEMBER_ID), aTile(ANOTHER_MEMBER_ID))
-        assertThat(group.extraActions()).containsExactly(ElementCallBarAction.RAISED_HAND, ElementCallBarAction.REACTIONS).inOrder()
+        assertThat(group.extraActions()).containsExactly(
+            ElementCallBarAction.RAISED_HAND,
+            ElementCallBarAction.REACTIONS,
+            ElementCallBarAction.LOW_BANDWIDTH_MODE,
+        ).inOrder()
         assertThat(group.barSlot()).isEqualTo(ElementCallBarSlot.More)
 
         assertThat(group.copy(isScreenShareAvailable = true).extraActions()).containsExactly(
             ElementCallBarAction.RAISED_HAND,
             ElementCallBarAction.REACTIONS,
             ElementCallBarAction.SCREEN_SHARE,
+            ElementCallBarAction.LOW_BANDWIDTH_MODE,
         ).inOrder()
     }
 
@@ -61,6 +66,14 @@ class ControlBarSlotTest {
     fun `a share is not a person`() = runTest {
         val sharing = aSlotSnapshot(aTile(A_LOCAL_MEMBER_ID), aTile(A_REMOTE_MEMBER_ID, MatrixRtcTileKind.SCREEN_SHARE), aTile(A_REMOTE_MEMBER_ID))
         assertThat(sharing.barSlot()).isNull()
+    }
+
+    @Test
+    fun `Low bandwidth mode is offered only from three people, a share not counting (055 R19)`() = runTest {
+        val sharing = aSlotSnapshot(aTile(A_LOCAL_MEMBER_ID), aTile(A_REMOTE_MEMBER_ID, MatrixRtcTileKind.SCREEN_SHARE), aTile(A_REMOTE_MEMBER_ID))
+        assertThat(sharing.extraActions()).doesNotContain(ElementCallBarAction.LOW_BANDWIDTH_MODE)
+        val oneToOne = aSlotSnapshot(aTile(A_LOCAL_MEMBER_ID, handPosition = 1), aTile(A_REMOTE_MEMBER_ID))
+        assertThat(oneToOne.extraActions()).doesNotContain(ElementCallBarAction.LOW_BANDWIDTH_MODE)
     }
 
     private suspend fun ElementCallSnapshot.extraActions() = presented().extraActions

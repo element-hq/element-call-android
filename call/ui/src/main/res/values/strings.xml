@@ -6,8 +6,9 @@
   -->
 <resources>
     <!--
-      ~ Product names and versions, nothing to translate, and the label of a temporary developer option. Every other
-      ~ string is in localazy.xml, downloaded from the element-call Localazy project (CONTRIBUTING.md, "Strings").
+      ~ Product names and versions, nothing to translate, the label of a temporary developer option, and strings not yet in
+      ~ Localazy. Every other string is in localazy.xml, downloaded from the element-call Localazy project (CONTRIBUTING.md,
+      ~ "Strings").
       -->
     <!-- Video codec names, as the Developer options sheet lists them (feature-hq 043 R15). -->
     <string name="element_call_video_codec_vp8" translatable="false">VP8</string>
