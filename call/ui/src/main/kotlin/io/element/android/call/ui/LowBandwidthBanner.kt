@@ -22,7 +22,7 @@ internal fun LowBandwidthBanner(onCancel: () -> Unit, modifier: Modifier = Modif
     ElementCallBanner(
         icon = ElementCallTheme.icons.cameraOff,
         text = stringResource(R.string.element_call_low_bandwidth_mode),
-        cancelDescription = stringResource(R.string.element_call_a11y_turn_off_low_bandwidth_mode),
+        cancelClickLabel = stringResource(R.string.element_call_a11y_turn_off_low_bandwidth_mode),
         onCancel = onCancel,
         cancelTestTag = ElementCallTestTags.LOW_BANDWIDTH_MODE_CANCEL,
         modifier = modifier,

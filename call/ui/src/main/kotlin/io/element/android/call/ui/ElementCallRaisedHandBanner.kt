@@ -22,7 +22,7 @@ internal fun ElementCallRaisedHandBanner(isEnabled: Boolean, onLower: () -> Unit
     ElementCallBanner(
         icon = ElementCallTheme.icons.handRaised,
         text = stringResource(R.string.element_call_hand_raised_banner),
-        cancelDescription = stringResource(R.string.element_call_a11y_lower_hand),
+        cancelClickLabel = stringResource(R.string.element_call_a11y_lower_hand),
         onCancel = onLower,
         cancelTestTag = ElementCallTestTags.LOWER_HAND,
         isEnabled = isEnabled,
