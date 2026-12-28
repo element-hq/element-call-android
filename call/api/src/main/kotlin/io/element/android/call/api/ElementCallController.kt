@@ -117,6 +117,14 @@ interface ElementCallController {
     /** Publish a fixed tone instead of the microphone, to take the capture device out of a diagnosis. */
     fun setAudioTestToneEnabled(enabled: Boolean)
 
+    /**
+     * Silence what the other members say, or play it again. For a host whose call the system holds
+     * while the user is on another one (Telecom's `onSetInactive` and `onSetActive`): the call stays
+     * joined and nothing is unsubscribed. The microphone is the host's to mute, with [setMicrophoneMuted].
+     * No effect outside a call, and every call starts unpaused.
+     */
+    fun setAudioPlaybackPaused(paused: Boolean)
+
     /** Send call audio to [device]. The list to choose from is [ElementCallSnapshot.audioDevices]. */
     fun selectAudioDevice(device: CallAudioDevice)
 

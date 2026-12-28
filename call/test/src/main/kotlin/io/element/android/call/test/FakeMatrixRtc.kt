@@ -369,6 +369,9 @@ class FakeMatrixRtcMediaSession(
     private val _isAudioTestToneEnabled = MutableStateFlow(false)
     override val isAudioTestToneEnabled: StateFlow<Boolean> = _isAudioTestToneEnabled
 
+    private val _isAudioPlaybackPaused = MutableStateFlow(false)
+    override val isAudioPlaybackPaused: StateFlow<Boolean> = _isAudioPlaybackPaused
+
     private val _isCameraEnabled = MutableStateFlow(false)
     override val isCameraEnabled: StateFlow<Boolean> = _isCameraEnabled
 
@@ -453,6 +456,10 @@ class FakeMatrixRtcMediaSession(
 
     override fun setAudioTestToneEnabled(enabled: Boolean) {
         _isAudioTestToneEnabled.value = enabled
+    }
+
+    override fun setAudioPlaybackPaused(paused: Boolean) {
+        _isAudioPlaybackPaused.value = paused
     }
 
     /** Whether turning the camera on fails, as another app holding it does; the camera then stays off. */

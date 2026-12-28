@@ -32,6 +32,9 @@ internal class AudioPlayback(
 ) {
     private val players = ConcurrentHashMap<String, Player>()
 
+    @Volatile
+    private var isPaused = false
+
     // The loop leaves on either side going away - the stream ending or the track being released -
     // and each is its own exit on purpose, so the log can say which.
     @Suppress("LoopWithTooManyJumpStatements")
@@ -77,7 +80,21 @@ internal class AudioPlayback(
         // Attached before the player is reachable, so nothing can release it without a job to cancel.
         player.attach(job)
         players[memberId] = player
+        // Read again once the player is reachable: a pause that landed between creating it and
+        // publishing it found nothing to silence.
+        player.setSilent(isPaused)
         Timber.d("MatrixRTC: playing audio for $memberId")
+    }
+
+    /**
+     * Silence every member, present and future, or play them again.
+     *
+     * By volume rather than by stopping the tracks: the loops keep draining their streams, so the
+     * meters stay live, nothing backs up behind a stopped track, and resuming has no restart to wait for.
+     */
+    fun setPaused(paused: Boolean) {
+        isPaused = paused
+        players.values.forEach { it.setSilent(paused) }
     }
 
     fun stop(memberId: String) {
@@ -147,6 +164,10 @@ internal class AudioPlayback(
 
         fun play() = synchronized(lock) {
             if (!isReleased) track.play()
+        }
+
+        fun setSilent(silent: Boolean) = synchronized(lock) {
+            if (!isReleased) track.setVolume(if (silent) 0f else 1f)
         }
 
         /**

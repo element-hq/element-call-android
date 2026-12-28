@@ -879,6 +879,10 @@ internal class DefaultElementCallController(
         call?.setAudioTestToneEnabled(enabled)
     }
 
+    override fun setAudioPlaybackPaused(paused: Boolean) {
+        call?.setAudioPlaybackPaused(paused)
+    }
+
     override fun selectAudioDevice(device: CallAudioDevice) {
         audioDeviceController.select(device)
     }
@@ -1318,6 +1322,7 @@ internal class DefaultElementCallController(
         observe { call.receiveStats.collect { value -> updateState { it.copy(receiveStats = value.toImmutableMap()) } } }
         observe { call.isMicrophoneMuted.collect { value -> updateState { it.copy(isMicrophoneMuted = value) } } }
         observe { call.isAudioTestToneEnabled.collect { value -> updateState { it.copy(isAudioTestToneEnabled = value) } } }
+        observe { call.isAudioPlaybackPaused.collect { value -> updateState { it.copy(isAudioPlaybackPaused = value) } } }
         observe { call.isCameraEnabled.collect { value -> updateState { it.copy(isCameraEnabled = value) } } }
         // Observed rather than set when we ask, because the user can end a share from the system's
         // cast notification without the app being involved at all - so this flag has a source of
