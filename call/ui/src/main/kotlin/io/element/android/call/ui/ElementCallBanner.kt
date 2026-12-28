@@ -28,7 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -43,7 +43,7 @@ import io.element.android.call.ui.theme.ElementCallTheme
 internal fun ElementCallBanner(
     icon: ImageVector,
     text: String,
-    cancelDescription: String,
+    cancelClickLabel: String,
     onCancel: () -> Unit,
     cancelTestTag: String,
     modifier: Modifier = Modifier,
@@ -86,7 +86,7 @@ internal fun ElementCallBanner(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 modifier = Modifier
                     .heightIn(min = 32.dp)
-                    .semantics { contentDescription = cancelDescription }
+                    .semantics { onClick(label = cancelClickLabel, action = null) }
                     .testTag(cancelTestTag),
             ) {
                 Text(text = stringResource(R.string.element_call_action_cancel), style = ElementCallTheme.typography.bodyMdMedium)

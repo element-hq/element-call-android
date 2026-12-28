@@ -17,15 +17,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
@@ -122,9 +126,24 @@ class ElementCallScreenTest : RobolectricTest() {
         events.clear()
 
         onNodeWithTag(ElementCallTestTags.RAISED_HAND).performClick()
-        onNodeWithTag(ElementCallTestTags.LOWER_HAND).assertContentDescriptionEquals(activity!!.getString(R.string.element_call_a11y_lower_hand)).performClick()
+        onNodeWithTag(ElementCallTestTags.LOWER_HAND).assertIsNamedCancel(activity!!.getString(R.string.element_call_a11y_lower_hand)).performClick()
 
         events.assertList(listOf(ElementCallScreenEvent.ToggleRaisedHand, ElementCallScreenEvent.ToggleRaisedHand))
+    }
+
+    /** The explanations tell the user to select Cancel, so that is what a screen reader has to call it. */
+    @Test
+    fun `the low bandwidth banner's Cancel is named as it is drawn, and turns the mode off`() = runAndroidComposeUiTest<ComponentActivity> {
+        val events = EventsRecorder<ElementCallScreenEvent>()
+        setContent { ElementCallScreen(state = anElementCallScreenState(isLowBandwidthMode = true, eventSink = events)) }
+        waitForIdle()
+        events.clear()
+
+        onNodeWithTag(ElementCallTestTags.LOW_BANDWIDTH_MODE_CANCEL)
+            .assertIsNamedCancel(activity!!.getString(R.string.element_call_a11y_turn_off_low_bandwidth_mode))
+            .performClick()
+
+        events.assertList(listOf(ElementCallScreenEvent.SetLowBandwidthMode(false)))
     }
 
     @Test
@@ -654,6 +673,11 @@ class ElementCallScreenTest : RobolectricTest() {
         runOnUiThread { actions.first { it.label == "Move to top left" }.action() }
         assertThat(events.moves()).containsExactly(ElementCallOwnTileCorner.TOP_LEFT)
     }
+
+    private fun SemanticsNodeInteraction.assertIsNamedCancel(clickLabel: String) = this
+        .assertTextEquals("Cancel")
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+        .assert(SemanticsMatcher("click label is '$clickLabel'") { it.config.getOrNull(SemanticsActions.OnClick)?.label == clickLabel })
 
     private fun androidx.compose.ui.test.AndroidComposeUiTest<ComponentActivity>.setOneToOne(
         isCameraSwitchAvailable: Boolean = true,
