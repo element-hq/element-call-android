@@ -62,7 +62,7 @@ class FakeElementCallController(
     var switchCameraCount = 0
         private set
     val audioTestToneCalls = mutableListOf<Boolean>()
-    val audioPlaybackPausedCalls = mutableListOf<Boolean>()
+    val onHoldCalls = mutableListOf<Boolean>()
     val selectedAudioDevices = mutableListOf<CallAudioDevice>()
     val maximizedCalls = mutableListOf<Boolean>()
     var toggleTileStatsCount = 0
@@ -149,8 +149,8 @@ class FakeElementCallController(
         audioTestToneCalls += enabled
     }
 
-    override fun setAudioPlaybackPaused(paused: Boolean) {
-        audioPlaybackPausedCalls += paused
+    override fun setOnHold(held: Boolean) {
+        onHoldCalls += held
     }
 
     override fun selectAudioDevice(device: CallAudioDevice) {

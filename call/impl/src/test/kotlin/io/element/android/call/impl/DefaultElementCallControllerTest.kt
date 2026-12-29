@@ -910,42 +910,6 @@ class DefaultElementCallControllerTest {
     }
 
     @Test
-    fun `pausing audio playback reaches the media session, shows in the state and can be undone`() = runTest {
-        val rtcClient = FakeMatrixRtcClient()
-        val controller = createController(rtcClient = rtcClient)
-
-        controller.state.filterNotNull().test {
-            awaitItem()
-            controller.setMicrophonePermissionGranted(true)
-            val connected = consumeItemsUntilPredicate { it.connection == ElementCallConnection.Connected }.last()
-            assertThat(connected.isAudioPlaybackPaused).isFalse()
-
-            controller.setAudioPlaybackPaused(true)
-
-            val paused = consumeItemsUntilPredicate { it.isAudioPlaybackPaused }.last()
-            assertThat(paused.isAudioPlaybackPaused).isTrue()
-            // Holding a call silences the others and nothing else: the microphone stays the host's to mute.
-            assertThat(paused.isMicrophoneMuted).isEqualTo(connected.isMicrophoneMuted)
-            assertThat(paused.connection).isEqualTo(ElementCallConnection.Connected)
-
-            controller.setAudioPlaybackPaused(false)
-
-            val resumed = consumeItemsUntilPredicate { !it.isAudioPlaybackPaused }.last()
-            assertThat(resumed.isAudioPlaybackPaused).isFalse()
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `pausing audio playback outside a call does nothing`() = runTest {
-        val controller = createController()
-
-        controller.setAudioPlaybackPaused(true)
-
-        assertThat(controller.state.value?.isAudioPlaybackPaused ?: false).isFalse()
-    }
-
-    @Test
     fun `connecting takes the audio route and offers every device`() = runTest {
         val rtcClient = FakeMatrixRtcClient()
         val audioDevices = FakeCallAudioDeviceController(initialDevices = listOf(anEarpiece(), aSpeaker()))

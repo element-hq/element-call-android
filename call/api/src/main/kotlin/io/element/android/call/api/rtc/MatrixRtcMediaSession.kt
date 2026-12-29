@@ -103,9 +103,6 @@ interface MatrixRtcMediaSession : AutoCloseable {
     /** Whether we are publishing a synthetic tone in place of the microphone, see [setAudioTestToneEnabled]. */
     val isAudioTestToneEnabled: StateFlow<Boolean>
 
-    /** Whether the other members' audio is silenced, see [setAudioPlaybackPaused]. */
-    val isAudioPlaybackPaused: StateFlow<Boolean>
-
     /**
      * Whether our camera is capturing and publishing, see [setCameraEnabled].
      */
@@ -195,12 +192,10 @@ interface MatrixRtcMediaSession : AutoCloseable {
     fun setAudioTestToneEnabled(enabled: Boolean)
 
     /**
-     * Silence what the other members say, without leaving the call or dropping their streams.
+     * Silence what the other members say, without leaving the call or dropping their streams, for a call on hold.
      *
-     * For a call the system has put on hold: answering a cellular call sets a Telecom-registered call
-     * inactive, and its audio must not go on playing under the other call. The streams keep being
-     * read, so levels and speaking indicators stay live and resuming is immediate. Members who join
-     * while paused are silent too.
+     * The streams keep being read, so levels and speaking indicators stay live and resuming is immediate. Members who
+     * join while paused are silent too.
      */
     fun setAudioPlaybackPaused(paused: Boolean)
 

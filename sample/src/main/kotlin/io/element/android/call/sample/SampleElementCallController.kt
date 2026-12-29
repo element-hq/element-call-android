@@ -141,7 +141,7 @@ class SampleElementCallController(
 
     override fun setAudioTestToneEnabled(enabled: Boolean) = update { it.copy(isAudioTestToneEnabled = enabled) }
 
-    override fun setAudioPlaybackPaused(paused: Boolean) = update { it.copy(isAudioPlaybackPaused = paused) }
+    override fun setOnHold(held: Boolean) = update { it.copy(isOnHold = held) }
 
     override fun selectAudioDevice(device: CallAudioDevice) = update { it.copy(selectedAudioDevice = device) }
 

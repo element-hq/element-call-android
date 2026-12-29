@@ -49,6 +49,9 @@ internal interface CallSoundEffectRenderer {
     /** 0 to 1 of the call's level, for every effect but the ringback, those playing included (037 R22, R23). */
     fun setVolume(volume: Float)
 
+    /** Silences every sound, the ringback and those playing included, or lets them be heard again: a call on hold makes none. */
+    fun setSilent(silent: Boolean)
+
     fun release()
 }
 
@@ -76,6 +79,10 @@ internal class DefaultCallSoundEffectRenderer(
     private var loop: CallSoundEffect? = null
     private var loopStreamId = 0
     private var volume = volume.coerceIn(0f, 1f)
+    private var isSilent = false
+
+    private val effectsLevel get() = if (isSilent) 0f else volume
+    private val loopLevel get() = if (isSilent) 0f else RINGBACK_VOLUME
 
     /** Streams that follow [volume], until they end. */
     private val effectStreams = mutableListOf<LiveStream>()
@@ -104,7 +111,7 @@ internal class DefaultCallSoundEffectRenderer(
 
     @Synchronized
     override fun play(sound: CallSoundEffect) {
-        val streamId = soundPool.play(soundIds.getValue(sound), volume, volume, 1, 0, 1f)
+        val streamId = soundPool.play(soundIds.getValue(sound), effectsLevel, effectsLevel, 1, 0, 1f)
         if (streamId == 0) {
             Timber.w("ElementCall: $sound sound not played, not loaded yet")
             return
@@ -131,7 +138,7 @@ internal class DefaultCallSoundEffectRenderer(
 
     // The ringback is the call still ringing, not an effect: it keeps its level whatever the effects volume (037 R23).
     private fun playLoop(sound: CallSoundEffect) {
-        loopStreamId = soundPool.play(soundIds.getValue(sound), RINGBACK_VOLUME, RINGBACK_VOLUME, 1, LOOP_FOREVER, 1f)
+        loopStreamId = soundPool.play(soundIds.getValue(sound), loopLevel, loopLevel, 1, LOOP_FOREVER, 1f)
     }
 
     override suspend fun playToEnd(sound: CallSoundEffect) {
@@ -145,7 +152,7 @@ internal class DefaultCallSoundEffectRenderer(
         val sound = REACTION_SOUNDS.getValue(name)
         val now = SystemClock.elapsedRealtime()
         if (!reactionPolicy.tryStart(now, durationMs(sound.resId))) return false
-        val level = volume * sound.gain * ReactionSoundPolicy.headroom(reactionPolicy.playingCount(now))
+        val level = effectsLevel * sound.gain * ReactionSoundPolicy.headroom(reactionPolicy.playingCount(now))
         val streamId = reactionPool.play(reactionSoundIds.getValue(name), level, level, 1, 0, 1f)
         if (streamId == 0) {
             Timber.w("ElementCall: reaction sound $name not played, not loaded yet")
@@ -160,15 +167,26 @@ internal class DefaultCallSoundEffectRenderer(
     @Synchronized
     override fun setVolume(volume: Float) {
         this.volume = volume.coerceIn(0f, 1f)
+        applyVolume()
+    }
+
+    @Synchronized
+    override fun setSilent(silent: Boolean) {
+        isSilent = silent
+        if (loopStreamId != 0) soundPool.setVolume(loopStreamId, loopLevel, loopLevel)
+        applyVolume()
+    }
+
+    private fun applyVolume() {
         val now = SystemClock.elapsedRealtime()
         effectStreams.removeAll { it.endsAtMs <= now }
-        effectStreams.forEach { soundPool.setVolume(it.streamId, this.volume, this.volume) }
+        effectStreams.forEach { soundPool.setVolume(it.streamId, effectsLevel, effectsLevel) }
         applyReactionVolume(now)
     }
 
     private fun applyReactionVolume(now: Long) {
         reactionStreams.removeAll { it.endsAtMs <= now }
-        val share = volume * ReactionSoundPolicy.headroom(reactionPolicy.playingCount(now))
+        val share = effectsLevel * ReactionSoundPolicy.headroom(reactionPolicy.playingCount(now))
         reactionStreams.forEach { reactionPool.setVolume(it.streamId, share * it.gain, share * it.gain) }
     }
 

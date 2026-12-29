@@ -118,12 +118,16 @@ interface ElementCallController {
     fun setAudioTestToneEnabled(enabled: Boolean)
 
     /**
-     * Silence what the other members say, or play it again. For a host whose call the system holds
-     * while the user is on another one (Telecom's `onSetInactive` and `onSetActive`): the call stays
-     * joined and nothing is unsubscribed. The microphone is the host's to mute, with [setMicrophoneMuted].
-     * No effect outside a call, and every call starts unpaused.
+     * Put the call on hold, or take it off, for a host whose call the system holds while the user is on another one
+     * (Telecom's `onSetInactive` and `onSetActive`). On hold the call stays joined, nothing is heard, the call's sounds
+     * included, nothing is said, the camera is off and a screen share is stopped. Taking it off brings the microphone and
+     * the camera back as they were; the share needs the system's consent again.
+     *
+     * At any moment from [startCall] on: a hold asked for while connecting applies once connected. Only a DM call we are
+     * placing that nobody has answered is ended instead, as by [hangUp], so that no phone rings for a caller who is on
+     * another call. Ignored in the lobby, and every call starts off hold. See [ElementCallSnapshot.isOnHold].
      */
-    fun setAudioPlaybackPaused(paused: Boolean)
+    fun setOnHold(held: Boolean)
 
     /** Send call audio to [device]. The list to choose from is [ElementCallSnapshot.audioDevices]. */
     fun selectAudioDevice(device: CallAudioDevice)

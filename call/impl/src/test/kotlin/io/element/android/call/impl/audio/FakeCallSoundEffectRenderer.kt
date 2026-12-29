@@ -27,6 +27,14 @@ internal class FakeCallSoundEffectRenderer(initialVolume: Float = 0.5f) : CallSo
         this.volume = volume
     }
 
+    /** Whether a hold keeps every sound silent now; what is asked for is recorded all the same. */
+    var isSilent = false
+        private set
+
+    override fun setSilent(silent: Boolean) {
+        isSilent = silent
+    }
+
     val played = mutableListOf<CallSoundEffect>()
     var releaseCount = 0
 

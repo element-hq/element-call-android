@@ -94,9 +94,6 @@ internal class RustMatrixRtcMediaSession(
     private val _isAudioTestToneEnabled = MutableStateFlow(false)
     override val isAudioTestToneEnabled: StateFlow<Boolean> = _isAudioTestToneEnabled
 
-    private val _isAudioPlaybackPaused = MutableStateFlow(false)
-    override val isAudioPlaybackPaused: StateFlow<Boolean> = _isAudioPlaybackPaused
-
     private val _isCameraEnabled = MutableStateFlow(false)
     override val isCameraEnabled: StateFlow<Boolean> = _isCameraEnabled
 
@@ -820,7 +817,6 @@ internal class RustMatrixRtcMediaSession(
     }
 
     override fun setAudioPlaybackPaused(paused: Boolean) {
-        _isAudioPlaybackPaused.value = paused
         audioPlayback.setPaused(paused)
         Timber.i("MatrixRTC: audio playback paused=$paused")
     }

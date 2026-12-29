@@ -106,8 +106,8 @@ data class ElementCallSnapshot(
     val isMicrophoneMuted: Boolean = false,
     /** Whether we are publishing a test tone instead of the microphone. */
     val isAudioTestToneEnabled: Boolean = false,
-    /** Whether the other members' audio is silenced, see [ElementCallController.setAudioPlaybackPaused]. */
-    val isAudioPlaybackPaused: Boolean = false,
+    /** Whether the call is on hold, see [ElementCallController.setOnHold]. The microphone and the camera then read as off. */
+    val isOnHold: Boolean = false,
     /**
      * Everywhere call audio could come out of, best candidate first, and live: a headset paired
      * mid-call appears here without anything being asked.
