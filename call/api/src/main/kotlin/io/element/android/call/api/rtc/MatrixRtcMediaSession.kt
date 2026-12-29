@@ -192,6 +192,14 @@ interface MatrixRtcMediaSession : AutoCloseable {
     fun setAudioTestToneEnabled(enabled: Boolean)
 
     /**
+     * Silence what the other members say, without leaving the call or dropping their streams, for a call on hold.
+     *
+     * The streams keep being read, so levels and speaking indicators stay live and resuming is immediate. Members who
+     * join while paused are silent too.
+     */
+    fun setAudioPlaybackPaused(paused: Boolean)
+
+    /**
      * Start or stop capturing and publishing the camera.
      *
      * Requires [android.Manifest.permission.CAMERA]; failure is reported rather than thrown.

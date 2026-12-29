@@ -349,8 +349,31 @@ internal class DefaultElementCallController(
     /** Low bandwidth mode's copy of the snapshot's flag, for the roster mask (feature-hq 055). */
     private val isLowBandwidth = MutableStateFlow(false)
 
-    /** The camera as it was when Low bandwidth mode came on, turned back on when it goes off (055 R5). Null while off. */
+    /**
+     * The camera as it was when Low bandwidth mode or a hold turned it off, turned back on once neither keeps it off
+     * (055 R5). Null while neither does.
+     */
     private var cameraToRestore: Boolean? = null
+
+    /** The hold last asked for, applied under [holdMutex]: Telecom can hold and release in quick succession, and applying suspends. */
+    @Volatile
+    private var requestedHold = false
+
+    /** Whether the call is on hold, the snapshot's flag as the code that starts something reads it. */
+    @Volatile
+    private var isOnHold = false
+
+    /** The mute as it was when the call was put on hold. Null while not on hold. */
+    private var muteToRestore: Boolean? = null
+
+    /** Holds and the microphone, one change at a time: an unmute in flight must not land after the hold that mutes. */
+    private val holdMutex = Mutex()
+
+    /** Our camera and our screen share, going off or coming back one change at a time. */
+    private val ownVideoMutex = Mutex()
+
+    /** Low bandwidth mode and a hold both keep our camera and our screen share off. */
+    private val isOwnVideoBlocked: Boolean get() = isLowBandwidth.value || isOnHold
 
     /**
      * Whether the camera question the screen asks up front, on a call that asked for video, is still unanswered.
@@ -450,6 +473,8 @@ internal class DefaultElementCallController(
                 isUpFrontCameraAnswerPending = false
                 isLowBandwidth.value = false
                 cameraToRestore = null
+                isOnHold = false
+                muteToRestore = null
                 // Started here rather than after joining, because the bar is on screen from this
                 // moment and a call labelled with a room id would be worse than one labelled late.
                 roomJob = scope.launch { observeRoom(callData) }
@@ -792,26 +817,73 @@ internal class DefaultElementCallController(
             // button, in setCameraEnabled, and nowhere else. The up-front answer can also land once
             // the call is running, and then it starts the camera only if the call joins with it.
             if (isUpFrontAnswer && !joinsWithCamera) return@launch
-            // The grant is kept; the camera waits for the mode to end (055 C7).
-            if (isLowBandwidth.value) {
-                Timber.i("ElementCall: camera granted during Low bandwidth mode, it comes on when the mode ends")
+            // The grant is kept; the camera waits for the mode, or the hold, to end (055 C7).
+            if (isOwnVideoBlocked) {
+                Timber.i("ElementCall: camera granted during Low bandwidth mode or a hold, it comes on when that ends")
                 cameraToRestore = true
                 return@launch
             }
-            call?.setCameraEnabled(true)
+            call?.startCamera()
         }
     }
 
     override fun setMicrophoneMuted(muted: Boolean) {
         // Muting reaches the transport as well as capture, so it suspends.
         scope.launch {
-            // Recorded on the snapshot whether or not there is a call yet: before there is one this
-            // is the only place the intent lives, and runCall publishes the microphone in that state
-            // rather than unmuting the user who muted themselves while it connected. Once the call is
-            // up the observer hands the same value straight back.
-            updateState { it.copy(isMicrophoneMuted = muted) }
-            call?.setMicrophoneMuted(muted)
+            holdMutex.withLock {
+                if (isOnHold) {
+                    // As the camera's during Low bandwidth mode: off sticks past the hold, on is refused.
+                    if (muted) muteToRestore = true else Timber.w("ElementCall: the microphone cannot come on while the call is on hold")
+                    return@launch
+                }
+                applyMicrophoneMuted(muted)
+            }
         }
+    }
+
+    private suspend fun applyMicrophoneMuted(muted: Boolean) {
+        // Recorded on the snapshot whether or not there is a call yet: before there is one this
+        // is the only place the intent lives, and runCall publishes the microphone in that state
+        // rather than unmuting the user who muted themselves while it connected. Once the call is
+        // up the observer hands the same value straight back.
+        updateState { it.copy(isMicrophoneMuted = muted) }
+        call?.setMicrophoneMuted(muted)
+    }
+
+    override fun setOnHold(held: Boolean) {
+        requestedHold = held
+        scope.launch {
+            val isChanged = holdMutex.withLock { applyHold(requestedHold) }
+            if (!isChanged) return@launch
+            // Outside the lock: a camera takes a moment to open, and the next hold must not wait for it to mute the microphone.
+            syncOwnVideo()
+        }
+    }
+
+    /** The sound both ways. @return whether there is anything left to do: not for a hold already applied, nor for a call it ended. */
+    private suspend fun applyHold(held: Boolean): Boolean {
+        val current = _state.value ?: return false
+        if (isOnHold == held || current.connection is ElementCallConnection.Lobby) return false
+        if (held && current.isPlacingUnansweredCall) {
+            Timber.i("ElementCall: put on hold before anybody answered, ending the call")
+            // On a coroutine of its own: leaving talks to the homeserver, which the lock is not held across.
+            scope.launch { endCall(leave = true) }
+            return false
+        }
+        Timber.i("ElementCall: ${if (held) "on hold" else "off hold"}")
+        isOnHold = held
+        updateState { it.copy(isOnHold = held) }
+        call?.setAudioPlaybackPaused(held)
+        soundEffectRenderer?.setSilent(held)
+        if (held) {
+            muteToRestore = current.isMicrophoneMuted
+            applyMicrophoneMuted(true)
+        } else {
+            val muted = muteToRestore == true
+            muteToRestore = null
+            applyMicrophoneMuted(muted)
+        }
+        return true
     }
 
     override fun setHandRaised(raised: Boolean) {
@@ -851,9 +923,9 @@ internal class DefaultElementCallController(
      */
     override fun setCameraEnabled(enabled: Boolean) {
         scope.launch {
-            if (isLowBandwidth.value) {
-                // Off sticks past the mode; on waits for it (055 R5, C7). The camera is already off.
-                if (enabled) Timber.w("ElementCall: the camera cannot come on during Low bandwidth mode") else cameraToRestore = false
+            if (isOwnVideoBlocked) {
+                // Off sticks past the mode; on waits for it (055 R5, C7). The camera is already off. A hold does the same.
+                if (enabled) Timber.w("ElementCall: the camera cannot come on during Low bandwidth mode or a hold") else cameraToRestore = false
                 return@launch
             }
             val call = call
@@ -862,10 +934,60 @@ internal class DefaultElementCallController(
                 isCameraChosenByUser = true
                 updateState { it.copy(isCameraEnabled = enabled) }
                 syncCamera()
+            } else if (enabled) {
+                call.startCamera()
             } else {
-                call.setCameraEnabled(enabled)
+                call.setCameraEnabled(false)
             }
         }
+    }
+
+    /**
+     * Turn the camera on, and off again if a hold or Low bandwidth mode came while it opened: until it is on, turning it
+     * off finds nothing to do.
+     */
+    private suspend fun MatrixRtcMediaSession.startCamera(): Result<Unit> = this.setCameraEnabled(true).also {
+        if (isOwnVideoBlocked) this.setCameraEnabled(false)
+    }
+
+    /** After Low bandwidth mode or a hold has come or gone: our video off if either is on, the camera back as it was if neither is. */
+    private suspend fun syncOwnVideo() = ownVideoMutex.withLock {
+        if (isOwnVideoBlocked) stopOwnVideo() else restoreCamera()
+    }
+
+    private suspend fun stopOwnVideo() {
+        val current = _state.value ?: return
+        val call = call
+        // What the button shows: the capturing camera once media is up, what the call joins with before (055 R5). Kept by
+        // whichever of the two came first: the second finds the camera already off.
+        if (cameraToRestore == null) cameraToRestore = if (call == null) joinsWithCamera else current.isCameraEnabled
+        if (call == null) {
+            joinsWithCamera = false
+            updateState { it.copy(isCameraEnabled = false) }
+            syncCamera()
+            return
+        }
+        call.setCameraEnabled(false)
+        // Not restarted afterwards: a new share needs the system's consent again (055 R2).
+        if (current.isScreenSharing) {
+            call.setScreenShareEnabled(enabled = false)
+            platform.startForegroundService(isProjecting = false)
+        }
+    }
+
+    private suspend fun restoreCamera() {
+        val call = call
+        if (cameraToRestore == true) {
+            if (call == null) {
+                joinsWithCamera = true
+                updateState { it.copy(isCameraEnabled = true) }
+                syncCamera()
+            } else if (_state.value?.isCameraPermissionGranted == true) {
+                call.startCamera().onFailure { Timber.w(it, "ElementCall: the camera did not come back after Low bandwidth mode or a hold") }
+            }
+        }
+        // Kept if a hold came while the camera opened: that hold finds it off, and must not take that for the user's choice.
+        if (!isOwnVideoBlocked) cameraToRestore = null
     }
 
     override fun switchCamera() {
@@ -902,37 +1024,15 @@ internal class DefaultElementCallController(
             val call = call
             Timber.i("ElementCall: Low bandwidth mode ${if (enabled) "on" else "off"}")
             if (enabled) {
-                // What the button shows: the capturing camera once media is up, what the call joins with before (R5).
-                cameraToRestore = if (call == null) joinsWithCamera else current.isCameraEnabled
                 isLowBandwidth.value = true
                 updateState { it.copy(isLowBandwidthMode = true, roster = call?.tiles?.value?.maskedForMode() ?: it.roster) }
                 call?.setLowBandwidth(true)
-                if (call == null) {
-                    joinsWithCamera = false
-                    updateState { it.copy(isCameraEnabled = false) }
-                    syncCamera()
-                } else {
-                    call.setCameraEnabled(false)
-                }
-                // Not restarted when the mode ends: a new share needs the system's consent again (R2).
-                if (current.isScreenSharing && call != null) {
-                    call.setScreenShareEnabled(enabled = false)
-                    platform.startForegroundService(isProjecting = false)
-                }
+                syncOwnVideo()
             } else {
-                val restore = cameraToRestore == true
-                cameraToRestore = null
                 isLowBandwidth.value = false
                 updateState { it.copy(isLowBandwidthMode = false, roster = call?.tiles?.value ?: it.roster) }
                 call?.setLowBandwidth(false)
-                if (!restore) return@launch
-                if (call == null) {
-                    joinsWithCamera = true
-                    updateState { it.copy(isCameraEnabled = true) }
-                    syncCamera()
-                } else if (_state.value?.isCameraPermissionGranted == true) {
-                    call.setCameraEnabled(true).onFailure { Timber.w(it, "ElementCall: the camera did not come back after Low bandwidth mode") }
-                }
+                syncOwnVideo()
             }
         }
     }
@@ -1005,8 +1105,8 @@ internal class DefaultElementCallController(
         scope.launch {
             val currentCall = call ?: return@launch
             if (token != null) {
-                if (isLowBandwidth.value) {
-                    Timber.w("ElementCall: no screen share during Low bandwidth mode, ignoring the share request")
+                if (isOwnVideoBlocked) {
+                    Timber.w("ElementCall: no screen share during Low bandwidth mode or a hold, ignoring the share request")
                     return@launch
                 }
                 if (!options.isScreenSharingEnabled) {
@@ -1015,6 +1115,11 @@ internal class DefaultElementCallController(
                 }
                 platform.startForegroundService(isProjecting = true)
                 currentCall.setScreenShareEnabled(enabled = true, token = token)
+                // A hold or Low bandwidth mode that came while the share started found none to stop.
+                if (isOwnVideoBlocked) {
+                    currentCall.setScreenShareEnabled(enabled = false)
+                    platform.startForegroundService(isProjecting = false)
+                }
             } else {
                 currentCall.setScreenShareEnabled(enabled = false)
                 // Back to microphone and camera only, so the system stops saying the screen is being
@@ -1114,6 +1219,7 @@ internal class DefaultElementCallController(
         joinLeaveSoundPolicy = JoinLeaveSoundPolicy(options.participantCapForJoinLeaveSounds)
         raisedHandSoundPolicy = RaisedHandSoundPolicy()
         soundEffectRenderer = platform.createCallSoundEffectRenderer(preferences.value.soundEffectsVolume)
+        holdMutex.withLock { soundEffectRenderer?.setSilent(isOnHold) }
         // A video call is looked at, not held to an ear, so it starts on the loudspeaker; a headset still wins over both
         // built-in outputs when one is connected. Video as settled, never the camera's state (045 R54).
         startAudioDevices(preferLoudspeaker = intent == MatrixRtcCallIntent.VIDEO)
@@ -1142,9 +1248,9 @@ internal class DefaultElementCallController(
             val isVideo = intent == MatrixRtcCallIntent.VIDEO
             // A refusal already in is the user's answer too (042 R10).
             val wanted = if (isCameraChosenByUser) current.isCameraEnabled else isVideo && !current.isCameraPermissionRefused
-            // During Low bandwidth mode the intent is what the mode restores, and asks no camera now (055 R5, C11).
-            val camera = wanted && !isLowBandwidth.value
-            if (isLowBandwidth.value && !isCameraChosenByUser) cameraToRestore = wanted
+            // During Low bandwidth mode or a hold the intent is what its end restores, and asks no camera now (055 R5, C11).
+            val camera = wanted && !isOwnVideoBlocked
+            if (isOwnVideoBlocked && !isCameraChosenByUser) cameraToRestore = wanted
             joinsWithCamera = camera
             isUpFrontCameraAnswerPending = camera && !current.isCameraPermissionGranted
             Timber.i("ElementCall: the call is ${if (isVideo) "video" else "voice"}, the camera ${if (camera) "on" else "off"}")
@@ -1175,6 +1281,8 @@ internal class DefaultElementCallController(
         cameraMutex.withLock { call = connected }
         // Before anything the stage asks for reaches the session (055 R17).
         if (isLowBandwidth.value) connected.setLowBandwidth(true)
+        // A hold asked for while connecting found no session to silence. The microphone is published muted, from the snapshot.
+        holdMutex.withLock { if (isOnHold) connected.setAudioPlaybackPaused(true) }
         connected.setComposedTiles(composedTiles)
         detailWindow?.let { connected.setDetailWindow(it) }
         rankingThreshold?.let { connected.setRankingThreshold(it) }
@@ -1186,7 +1294,8 @@ internal class DefaultElementCallController(
         // the permission was asked for, and a tap there while the call connects has nowhere to go but
         // the snapshot - see setMicrophoneMuted - so this is where that intent is spent, on a track
         // the core publishes already muted.
-        connected.publishMicrophone(muted = _state.value?.isMicrophoneMuted == true).onFailure {
+        val publishedMuted = _state.value?.isMicrophoneMuted == true
+        connected.publishMicrophone(muted = publishedMuted).onFailure {
             // The core may be ending the call under us: once it gives our own media server up, a
             // publish fails at once, while the end and its reason come a moment later (034 R26). That
             // reason is the one to show, and the status observer shows it, so wait for it briefly.
@@ -1197,6 +1306,11 @@ internal class DefaultElementCallController(
             }
             // Still a join failure for analytics: connected waits for the publish (044 R8, C6).
             return ElementCallFailure.Other("Microphone failed: ${it.message}", isJoinFailure = false) to FailureReport.MICROPHONE_NOT_PUBLISHED
+        }
+        // Publishing ends by applying the mute it was given, over a hold or a tap that came meanwhile.
+        holdMutex.withLock {
+            val isMuted = _state.value?.isMicrophoneMuted ?: publishedMuted
+            if (isMuted != publishedMuted) connected.setMicrophoneMuted(isMuted)
         }
         Timber.i("ElementCall: connected as ${connected.localMemberId}")
         attempt.microphonePublished(joined.memberCount.value)
@@ -1218,7 +1332,7 @@ internal class DefaultElementCallController(
         // Before the observers: the session's camera flow would otherwise publish "off" for a moment over a camera
         // running since the lobby, and our tile would drop its renderer at the join (045 R49).
         if (wantsCamera && _state.value?.isCameraPermissionGranted == true) {
-            connected.setCameraEnabled(true)
+            connected.startCamera()
                 .onFailure { Timber.w(it, "ElementCall: could not start the camera the call joins with") }
         }
 
@@ -1562,6 +1676,15 @@ private fun MatrixRtcCallEnd.endSound(): CallSoundEffect? = when (this) {
     MatrixRtcCallEnd.Unanswered -> CallSoundEffect.TIMEOUT
     else -> null
 }
+
+/** A DM call of ours that nobody has answered yet, from the tap on. */
+private val ElementCallSnapshot.isPlacingUnansweredCall: Boolean
+    get() {
+        val isBeforePickup = connection == ElementCallConnection.RequestingPermission ||
+            connection == ElementCallConnection.Joining ||
+            connection is ElementCallConnection.Calling
+        return callData.isDm && callData.isStartingCall && isBeforePickup
+    }
 
 private fun ElementCallSnapshot.userIdOf(memberId: String, localMemberId: String): UserId? =
     ownTile?.takeIf { memberId == localMemberId }?.userId

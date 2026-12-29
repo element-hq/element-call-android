@@ -436,10 +436,14 @@ class FakeMatrixRtcMediaSession(
     /** What [publishMicrophone] answers; the mute is recorded either way. */
     var publishMicrophoneResult: () -> Result<Unit> = { Result.success(Unit) }
 
+    /** Holds [publishMicrophone] in flight until completed. */
+    var publishMicrophoneGate: CompletableDeferred<Unit>? = null
+
     suspend fun emit(event: MatrixRtcCallEvent) = _events.emit(event)
 
     override suspend fun publishMicrophone(muted: Boolean): Result<Unit> {
         publishMicrophoneCalls += muted
+        publishMicrophoneGate?.await()
         publishMicrophoneResult().onFailure { return Result.failure(it) }
         // As the real one does: the publication carries the mute, so the flow reports it from the
         // moment the microphone is up rather than only once someone toggles the button.
@@ -455,11 +459,22 @@ class FakeMatrixRtcMediaSession(
         _isAudioTestToneEnabled.value = enabled
     }
 
+    /** Every [setAudioPlaybackPaused] call, in order. */
+    val audioPlaybackPausedCalls = mutableListOf<Boolean>()
+
+    override fun setAudioPlaybackPaused(paused: Boolean) {
+        audioPlaybackPausedCalls += paused
+    }
+
+    /** Holds a camera that is turned on in flight until completed, as a device that takes a moment to open. */
+    var cameraStartGate: CompletableDeferred<Unit>? = null
+
     /** Whether turning the camera on fails, as another app holding it does; the camera then stays off. */
     var failsToStartCamera = false
 
     override suspend fun setCameraEnabled(enabled: Boolean): Result<Unit> {
         cameraEnabledCalls += enabled
+        if (enabled) cameraStartGate?.await()
         if (enabled && failsToStartCamera) return Result.failure(IllegalStateException("the camera is in use"))
         camera?.let {
             if (enabled) {

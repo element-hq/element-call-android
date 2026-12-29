@@ -816,6 +816,11 @@ internal class RustMatrixRtcMediaSession(
         Timber.i("MatrixRTC: audio test tone enabled=$enabled")
     }
 
+    override fun setAudioPlaybackPaused(paused: Boolean) {
+        audioPlayback.setPaused(paused)
+        Timber.i("MatrixRTC: audio playback paused=$paused")
+    }
+
     override suspend fun disconnect(): Result<Unit> = runCatchingExceptions {
         audioCapture.stop()
         camera.detach()

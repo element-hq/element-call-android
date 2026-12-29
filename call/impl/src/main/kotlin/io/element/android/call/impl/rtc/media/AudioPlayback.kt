@@ -32,6 +32,9 @@ internal class AudioPlayback(
 ) {
     private val players = ConcurrentHashMap<String, Player>()
 
+    @Volatile
+    private var isPaused = false
+
     // The loop leaves on either side going away - the stream ending or the track being released -
     // and each is its own exit on purpose, so the log can say which.
     @Suppress("LoopWithTooManyJumpStatements")
@@ -39,7 +42,8 @@ internal class AudioPlayback(
         if (players.containsKey(memberId)) return
 
         val track = createAudioTrack() ?: return
-        val player = Player(track)
+        // Before the first frame: a member who joins while paused is never heard, not for one buffer.
+        val player = Player(track).apply { setSilent(isPaused) }
         // Under-runs are reported on the meter's cadence and only when the count moves, so a healthy
         // call stays quiet and a crackling one says so in the same place the levels already are.
         var loggedUnderruns = 0
@@ -67,7 +71,8 @@ internal class AudioPlayback(
                 meter.onFrame(bytes)
                 // Stops on a released track rather than writing to one: the write and the release
                 // are mutually exclusive, so this can only be false once the track is really gone.
-                if (!player.write(bytes)) break
+                // Silence in place of the frame while paused: see setPaused.
+                if (!player.write(if (isPaused) ByteArray(bytes.size) else bytes)) break
             }
             Timber.d("MatrixRTC: audio stream for $memberId ended")
         }
@@ -77,7 +82,25 @@ internal class AudioPlayback(
         // Attached before the player is reachable, so nothing can release it without a job to cancel.
         player.attach(job)
         players[memberId] = player
+        // Read again once the player is reachable: a pause that landed between creating it and
+        // publishing it found nothing to silence.
+        player.setSilent(isPaused)
         Timber.d("MatrixRTC: playing audio for $memberId")
+    }
+
+    /**
+     * Silence every member, present and future, or play them again.
+     *
+     * Rather than by stopping the tracks: the loops keep draining their streams, so the meters stay
+     * live, nothing backs up behind a stopped track, and resuming has no restart to wait for.
+     *
+     * Two things do it. The loops write silence in place of what they read, which is what holds. The
+     * volume only cuts what a track has buffered already: it does not survive the platform making the
+     * track again when the route changes, and a phone call taking the route is what a pause is for.
+     */
+    fun setPaused(paused: Boolean) {
+        isPaused = paused
+        players.values.forEach { it.setSilent(paused) }
     }
 
     fun stop(memberId: String) {
@@ -147,6 +170,10 @@ internal class AudioPlayback(
 
         fun play() = synchronized(lock) {
             if (!isReleased) track.play()
+        }
+
+        fun setSilent(silent: Boolean) = synchronized(lock) {
+            if (!isReleased) track.setVolume(if (silent) 0f else 1f)
         }
 
         /**
